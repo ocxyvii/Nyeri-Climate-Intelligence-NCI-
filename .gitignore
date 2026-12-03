@@ -1,0 +1,50 @@
+# dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# next.js — dev and build use separate output directories
+.next/
+.next-dev/
+out/
+build/
+.vercel
+*.tsbuildinfo
+
+# environment — never commit secrets
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# supabase local state
+supabase/.branches/
+supabase/.temp/
+
+# project-local PostGIS verification harness (binaries, cluster, socket)
+.local/
+.tools/
+
+# data artefacts (clinical/raw scientific files are never committed)
+data/
+*.tif
+*.tiff
+*.nc
+*.grib
+*.grib2
+*.zarr/
+*.parquet
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
+*.log

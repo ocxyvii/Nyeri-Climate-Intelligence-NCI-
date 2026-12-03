@@ -1,0 +1,421 @@
+{
+  "status": "valid_with_warnings",
+  "county_code": "019",
+  "county_name": "Nyeri",
+  "checked_at": "2026-11-27T11:06:27.615298+00:00",
+  "county": "Nyeri",
+  "levels": {
+    "county": 1,
+    "constituency": 6,
+    "ward": 30
+  },
+  "areas_km2": {
+    "county": 3335.59,
+    "constituency_sum": 3297.22,
+    "ward_sum": 3298.436
+  },
+  "checks": [
+    {
+      "name": "boundary_geometry_types",
+      "status": "pass",
+      "message": "All geometries are polygonal.",
+      "details": {
+        "unexpected": []
+      }
+    },
+    {
+      "name": "boundary_duplicates",
+      "status": "pass",
+      "message": "No duplicate geometry or duplicate source identifiers.",
+      "details": {
+        "duplicate_geometries": [],
+        "duplicate_external_ids": []
+      }
+    },
+    {
+      "name": "boundary_repairs",
+      "status": "pass",
+      "message": "No geometry required repair.",
+      "details": {
+        "repairs": []
+      }
+    },
+    {
+      "name": "boundary_within_county",
+      "status": "pass",
+      "message": "8 unit(s) extend beyond the county outline by at most 14.0 m2: source generalisation residual, recorded and left unmodified.",
+      "details": {
+        "outside": [
+          {
+            "name": "Kieni",
+            "outside_m2": 13.953
+          },
+          {
+            "name": "Tetu",
+            "outside_m2": 0.094
+          },
+          {
+            "name": "Mwiyogo/Endarasha",
+            "outside_m2": 0.179
+          },
+          {
+            "name": "Mugunda",
+            "outside_m2": 2.173
+          },
+          {
+            "name": "Gakawa",
+            "outside_m2": 6.927
+          },
+          {
+            "name": "Gatarakwa",
+            "outside_m2": 0.424
+          },
+          {
+            "name": "Chinga",
+            "outside_m2": 1.138
+          },
+          {
+            "name": "Thegu River",
+            "outside_m2": 1.256
+          }
+        ],
+        "material_overshoot": [],
+        "threshold_m2": 10000,
+        "clipped": false
+      }
+    },
+    {
+      "name": "boundary_coverage",
+      "status": "warning",
+      "message": "Wards cover 98.89% of the county; 37.16 km2 uncovered.",
+      "details": {
+        "wards": {
+          "parent_area_km2": 3335.5896771670573,
+          "child_area_inside_parent_km2": 3298.4338115846044,
+          "child_area_outside_parent_km2": 1.210235609375465e-05,
+          "union_inside_parent_km2": 3298.433811584611,
+          "uncovered_km2": 37.15586558244657,
+          "uncovered_pct": 1.1139219501963247
+        },
+        "constituencies": {
+          "parent_area_km2": 3335.5896771670573,
+          "child_area_inside_parent_km2": 3297.2197758851457,
+          "child_area_outside_parent_km2": 1.4047154422876824e-05,
+          "union_inside_parent_km2": 3297.219775885155,
+          "uncovered_km2": 38.36990128190279,
+          "uncovered_pct": 1.1503183843191003
+        }
+      }
+    },
+    {
+      "name": "boundary_overlaps",
+      "status": "pass",
+      "message": "No overlapping units.",
+      "details": {
+        "wards": [],
+        "constituencies": []
+      }
+    },
+    {
+      "name": "boundary_hierarchy",
+      "status": "warning",
+      "message": "30 wards assigned to 6 parents by majority area.",
+      "details": {
+        "assignments": [
+          {
+            "child": "Karatina Town",
+            "parent": "Mathira",
+            "overlap_share": 100.0,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Mwiyogo/Endarasha",
+            "parent": "Kieni",
+            "overlap_share": 100.0,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Gikondi",
+            "parent": "Mukurweni",
+            "overlap_share": 95.51,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Gatitu/Muruguru",
+            "parent": "Nyeri Town",
+            "overlap_share": 97.89,
+            "runner_up": "Tetu",
+            "runner_up_share": 2.11
+          },
+          {
+            "child": "Kamakwa/Mukaro",
+            "parent": "Nyeri Town",
+            "overlap_share": 98.32,
+            "runner_up": "Tetu",
+            "runner_up_share": 1.68
+          },
+          {
+            "child": "Mukurwe-Ini West",
+            "parent": "Mukurweni",
+            "overlap_share": 94.16,
+            "runner_up": "Tetu",
+            "runner_up_share": 3.43
+          },
+          {
+            "child": "Karima",
+            "parent": "Othaya",
+            "overlap_share": 96.49,
+            "runner_up": "Tetu",
+            "runner_up_share": 2.86
+          },
+          {
+            "child": "Ruring'U",
+            "parent": "Nyeri Town",
+            "overlap_share": 97.93,
+            "runner_up": "Mathira",
+            "runner_up_share": 2.07
+          },
+          {
+            "child": "Mugunda",
+            "parent": "Kieni",
+            "overlap_share": 99.16,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Konyu",
+            "parent": "Mathira",
+            "overlap_share": 98.86,
+            "runner_up": "Mukurweni",
+            "runner_up_share": 0.07
+          },
+          {
+            "child": "Wamagana",
+            "parent": "Tetu",
+            "overlap_share": 96.97,
+            "runner_up": "Nyeri Town",
+            "runner_up_share": 3.02
+          },
+          {
+            "child": "Ruguru",
+            "parent": "Mathira",
+            "overlap_share": 71.22,
+            "runner_up": "Kieni",
+            "runner_up_share": 28.72
+          },
+          {
+            "child": "Gakawa",
+            "parent": "Kieni",
+            "overlap_share": 99.82,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Kiganjo/Mathari",
+            "parent": "Nyeri Town",
+            "overlap_share": 92.14,
+            "runner_up": "Kieni",
+            "runner_up_share": 6.26
+          },
+          {
+            "child": "Gatarakwa",
+            "parent": "Kieni",
+            "overlap_share": 95.48,
+            "runner_up": "Tetu",
+            "runner_up_share": 4.19
+          },
+          {
+            "child": "Naromoru Kiamathaga",
+            "parent": "Kieni",
+            "overlap_share": 99.96,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Rware",
+            "parent": "Nyeri Town",
+            "overlap_share": 100.0,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Mukurwe-Ini Central",
+            "parent": "Mukurweni",
+            "overlap_share": 97.49,
+            "runner_up": "Mathira",
+            "runner_up_share": 2.02
+          },
+          {
+            "child": "Iriaini",
+            "parent": "Mathira",
+            "overlap_share": 96.73,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Aguthi-Gaaki",
+            "parent": "Tetu",
+            "overlap_share": 93.29,
+            "runner_up": "Nyeri Town",
+            "runner_up_share": 4.21
+          },
+          {
+            "child": "Kabaru",
+            "parent": "Kieni",
+            "overlap_share": 97.66,
+            "runner_up": "Mathira",
+            "runner_up_share": 2.34
+          },
+          {
+            "child": "Chinga",
+            "parent": "Othaya",
+            "overlap_share": 93.19,
+            "runner_up": "Mukurweni",
+            "runner_up_share": 0.12
+          },
+          {
+            "child": "Kirimukuyu",
+            "parent": "Mathira",
+            "overlap_share": 99.7,
+            "runner_up": "Nyeri Town",
+            "runner_up_share": 0.29
+          },
+          {
+            "child": "Mahiga",
+            "parent": "Othaya",
+            "overlap_share": 59.79,
+            "runner_up": "Tetu",
+            "runner_up_share": 35.41
+          },
+          {
+            "child": "Iria-Ini",
+            "parent": "Othaya",
+            "overlap_share": 100.0,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Dedan Kimanthi",
+            "parent": "Tetu",
+            "overlap_share": 93.52,
+            "runner_up": "Kieni",
+            "runner_up_share": 3.25
+          },
+          {
+            "child": "Rugi",
+            "parent": "Mukurweni",
+            "overlap_share": 99.63,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Magutu",
+            "parent": "Mathira",
+            "overlap_share": 100.0,
+            "runner_up": "Tetu",
+            "runner_up_share": 0.0
+          },
+          {
+            "child": "Mweiga",
+            "parent": "Kieni",
+            "overlap_share": 99.43,
+            "runner_up": "Nyeri Town",
+            "runner_up_share": 0.57
+          },
+          {
+            "child": "Thegu River",
+            "parent": "Kieni",
+            "overlap_share": 99.52,
+            "runner_up": "Mathira",
+            "runner_up_share": 0.23
+          }
+        ],
+        "ambiguous": [
+          {
+            "child": "Mukurwe-Ini West",
+            "parent": "Mukurweni",
+            "overlap_share": 94.16,
+            "runner_up": "Tetu",
+            "runner_up_share": 3.43
+          },
+          {
+            "child": "Ruguru",
+            "parent": "Mathira",
+            "overlap_share": 71.22,
+            "runner_up": "Kieni",
+            "runner_up_share": 28.72
+          },
+          {
+            "child": "Kiganjo/Mathari",
+            "parent": "Nyeri Town",
+            "overlap_share": 92.14,
+            "runner_up": "Kieni",
+            "runner_up_share": 6.26
+          },
+          {
+            "child": "Aguthi-Gaaki",
+            "parent": "Tetu",
+            "overlap_share": 93.29,
+            "runner_up": "Nyeri Town",
+            "runner_up_share": 4.21
+          },
+          {
+            "child": "Chinga",
+            "parent": "Othaya",
+            "overlap_share": 93.19,
+            "runner_up": "Mukurweni",
+            "runner_up_share": 0.12
+          },
+          {
+            "child": "Mahiga",
+            "parent": "Othaya",
+            "overlap_share": 59.79,
+            "runner_up": "Tetu",
+            "runner_up_share": 35.41
+          },
+          {
+            "child": "Dedan Kimanthi",
+            "parent": "Tetu",
+            "overlap_share": 93.52,
+            "runner_up": "Kieni",
+            "runner_up_share": 3.25
+          }
+        ],
+        "failed": [],
+        "ambiguous_threshold_pct": 95.0
+      }
+    },
+    {
+      "name": "boundary_parentless_units",
+      "status": "pass",
+      "message": "Every parent unit contains at least one ward.",
+      "details": {
+        "parents_without_children": []
+      }
+    }
+  ],
+  "source": {
+    "provider": "geoBoundaries (William & Mary geoLab)",
+    "licence": "ADM1 Public Domain; ADM2 CC BY 3.0 IGO; ADM3 CC BY 4.0",
+    "version_label": "gbOpen 2026-11-02",
+    "source_url": "https://www.geoboundaries.org/api/current/gbOpen/KEN/ADM1/",
+    "published_date": "2026-11-02",
+    "acquired_date": "2026-11-27",
+    "files": {
+      "adm1": "../../data/objects/nci-datasets/datasets/geoboundaries-ken/gbopen-2026-11-02/derived/nyeri-adm1.geojson",
+      "adm2": "../../data/objects/nci-datasets/datasets/geoboundaries-ken/gbopen-2026-11-02/derived/nyeri-adm2.geojson",
+      "adm3": "../../data/objects/nci-datasets/datasets/geoboundaries-ken/gbopen-2026-11-02/derived/nyeri-adm3.geojson"
+    },
+    "levels": {
+      "ADM1": "county",
+      "ADM2": "constituency",
+      "ADM3": "ward"
+    }
+  },
+  "display_tolerance_m": 60.0,
+  "ambiguous_parent_threshold_pct": 95.0,
+  "repairs": []
+}

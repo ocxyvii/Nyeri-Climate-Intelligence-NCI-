@@ -1,0 +1,221 @@
+@import "tailwindcss";
+
+/*
+ * NCI design tokens. Light is the default; dark is an explicit preference
+ * stored in localStorage and applied before first paint by the script in
+ * app/layout.tsx. Every component reads these tokens through Tailwind, so a
+ * colour is defined once.
+ */
+:root {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --surface: #f5f4ef;
+  --surface-raised: #fdfcf9;
+  --surface-inset: #eceae2;
+  --ink: #111a1b;
+  --ink-soft: #495759;
+  --ink-faint: #6f7d7e;
+  --rule: #dad8ce;
+  --rule-strong: #b7b9ae;
+  --brand: #0d3a36;
+  --brand-soft: #1b504a;
+  --on-brand: #f3f4ee;
+  --rain: #1d5c86;
+  --heat: #9a5417;
+  --positive: #2b6a4d;
+  --warning: #8a5a12;
+  --danger: #982c2c;
+  --wash: #e9ece3;
+  --signal: #9a5a12;
+  --grid: #dedcd2;
+  --focus: #0d3a36;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --surface: #0c1213;
+  --surface-raised: #121b1c;
+  --surface-inset: #080e0f;
+  --ink: #e8ece6;
+  --ink-soft: #a9b6b2;
+  --ink-faint: #7f8e8a;
+  --rule: #24312e;
+  --rule-strong: #3a4b46;
+  --brand: #10211f;
+  --brand-soft: #1b3733;
+  --on-brand: #eef2ec;
+  --rain: #6fa9cf;
+  --heat: #d99a5c;
+  --positive: #7db79a;
+  --warning: #d3a35a;
+  --danger: #e08a86;
+  --wash: #141e1d;
+  --signal: #d3a35a;
+  --grid: #22302d;
+  --focus: #9fd0c2;
+  color-scheme: dark;
+}
+
+@theme {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --color-paper: var(--surface);
+  --color-paper-raised: var(--surface-raised);
+  --color-paper-inset: var(--surface-inset);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-deep: var(--brand);
+  --color-deep-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-wash: var(--wash);
+  --color-signal: var(--signal);
+  --color-water: var(--rain);
+  --color-heat: var(--heat);
+  --color-positive: var(--positive);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-grid: var(--grid);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv05", "ss01";
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--brand) 20%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .data-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .grid-field {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
+    background-size: 88px 88px;
+    background-position: center top;
+  }
+
+  .card {
+    border: 1px solid var(--rule);
+    background-color: var(--surface-raised);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border: 1px solid var(--rule-strong);
+    padding: 0.4rem 0.7rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+    background: transparent;
+  }
+
+  .btn:hover {
+    background-color: var(--wash);
+  }
+
+  .btn-primary {
+    border-color: var(--brand);
+    background-color: var(--brand);
+    color: var(--on-brand);
+  }
+
+  .btn-primary:hover {
+    background-color: var(--brand-soft);
+  }
+
+  .field {
+    border: 1px solid var(--rule-strong);
+    background-color: var(--surface-raised);
+    color: var(--ink);
+    padding: 0.4rem 0.55rem;
+    font-size: 0.8125rem;
+  }
+
+  .field:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 1px;
+  }
+}
+
+/* MapLibre attribution must remain legible in both themes. */
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl-attrib a {
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .card {
+    break-inside: avoid;
+  }
+}

@@ -1,0 +1,34 @@
+Metadata-Version: 2.4
+Name: nci-climate-api
+Version: 0.6.0
+Summary: NCI scientific computation and data acquisition service (OmniTrust Africa).
+Requires-Python: >=3.9
+Requires-Dist: fastapi<1.0,>=0.115
+Requires-Dist: uvicorn<1.0,>=0.30
+Requires-Dist: pydantic-settings<3.0,>=2.4
+Requires-Dist: psycopg[binary,pool]>=3.2
+Requires-Dist: httpx>=0.27
+Provides-Extra: ingestion
+Requires-Dist: httpx>=0.27; extra == "ingestion"
+Requires-Dist: PyYAML>=6.0; extra == "ingestion"
+Requires-Dist: psycopg[binary,pool]>=3.2; extra == "ingestion"
+Requires-Dist: numpy>=1.26; extra == "ingestion"
+Requires-Dist: pandas>=2.1; extra == "ingestion"
+Requires-Dist: shapely>=2.0; extra == "ingestion"
+Requires-Dist: pyproj>=3.6; extra == "ingestion"
+Requires-Dist: rasterio>=1.3; extra == "ingestion"
+Provides-Extra: geo
+Requires-Dist: numpy>=1.26; extra == "geo"
+Requires-Dist: shapely>=2.0; extra == "geo"
+Requires-Dist: pyproj>=3.6; extra == "geo"
+Requires-Dist: rasterio>=1.3; extra == "geo"
+Requires-Dist: psycopg[binary,pool]>=3.2; extra == "geo"
+Provides-Extra: science
+Requires-Dist: numpy>=1.26; extra == "science"
+Requires-Dist: pandas>=2.1; extra == "science"
+Requires-Dist: xarray>=2024.2; extra == "science"
+Requires-Dist: scikit-learn>=1.4; extra == "science"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Requires-Dist: httpx>=0.27; extra == "dev"
+Requires-Dist: ruff>=0.6; extra == "dev"

@@ -1,0 +1,487 @@
+version: 1
+last_verified: "2026-11-27"
+note: >
+  Every source NCI has investigated, with the fields needed to judge whether it
+  belongs in the platform. Acquisition state is not asserted here: it is derived
+  from the registry after files are retrieved and verified. Statuses describe
+  access, not scientific suitability.
+
+sources:
+  - id: geoboundaries-ken
+    provider: geoBoundaries (William & Mary geoLab)
+    title: Kenya administrative boundaries (county, constituency, ward)
+    identifier: geoBoundaries gbOpen KEN ADM1/ADM2/ADM3
+    version: "gbOpen snapshot 2026-11-02"
+    url: https://www.geoboundaries.org/api/current/gbOpen/KEN/ADM1/
+    purpose: Authoritative administrative geography for county, constituency and ward aggregation.
+    variables: [geometry, shape_name, shape_iso, area_km2]
+    temporal_coverage: "static; reference year 2020"
+    spatial_coverage: Kenya national, with a validated Nyeri subset
+    spatial_resolution: vector administrative units
+    temporal_resolution: static
+    crs: EPSG:4326
+    units: {area_km2: km2}
+    formats: [GeoJSON]
+    licence: "ADM1 Public Domain; ADM2 CC BY 3.0 IGO; ADM3 CC BY 4.0"
+    attribution: geoBoundaries (William & Mary geoLab); Kenya ADM1 source RCMRD GeoPortal
+    access_method: Public API plus direct GeoJSON download
+    authentication: none
+    update_frequency: periodic snapshots
+    limitations:
+      - ADM2 units are the six constituencies, not the eight sub-counties, despite the provider label.
+      - Unit polygons overshoot the county outline and are clipped for the derived layer.
+      - Boundary generalisation differs from official survey boundaries.
+    access_status: publicly_accessible
+    processing_status: "acquired and validated; geometry loading into PostGIS is Stage 03"
+    last_verified: "2026-11-27"
+    connector: geoboundaries-ken
+    priority: 4
+
+  - id: nasa-power
+    provider: NASA LaRC POWER
+    title: NASA POWER daily meteorology
+    identifier: POWER Daily API v2.10.5, MERRA-2 source
+    version: "v2.10.5"
+    url: https://power.larc.nasa.gov/api/temporal/daily/point
+    purpose: Long daily climate context for temperature, rainfall, humidity, wind and radiation.
+    variables: [T2M, T2M_MAX, T2M_MIN, PRECTOTCORR, RH2M, WS2M, ALLSKY_SFC_SW_DWN]
+    temporal_coverage: "1991-01-01 to 2025-12-31 (requested)"
+    spatial_coverage: Six constituency representative points in Nyeri County
+    spatial_resolution: MERRA-2 grid cell (~0.5 x 0.625 degrees)
+    temporal_resolution: daily
+    crs: EPSG:4326
+    units: {T2M: degC, PRECTOTCORR: mm/day, RH2M: percent, WS2M: m/s, ALLSKY_SFC_SW_DWN: "MJ/m2/day"}
+    formats: [JSON]
+    licence: NASA open data; POWER terms of use
+    attribution: NASA Prediction Of Worldwide Energy Resources (POWER), NASA LaRC
+    access_method: Public HTTPS REST API, point endpoint
+    authentication: none for standard products
+    update_frequency: daily (MERRA-2 latency)
+    limitations:
+      - Model estimates for a grid cell, not station observations.
+      - Coarse resolution cannot represent ward-level or slope-scale variation.
+      - Timestamps in local standard time as reported by the API.
+    access_status: publicly_accessible
+    processing_status: "acquired; units recorded; no conversion applied"
+    last_verified: "2026-11-27"
+    connector: nasa-power
+    priority: 1
+
+  - id: copernicus-dem-glo30
+    provider: Copernicus / ESA
+    title: Copernicus DEM GLO-30
+    identifier: Copernicus_DSM_COG_10_*_DEM
+    version: "GLO-30 2021 release"
+    url: https://copernicus-dem-30m.s3.amazonaws.com/
+    purpose: Elevation baseline for terrain, slope, aspect and future flood and watershed analysis.
+    variables: [elevation]
+    temporal_coverage: static
+    spatial_coverage: Nyeri window (1 degree tiles S01E036, S01E037)
+    spatial_resolution: 1 arc-second (~30 m)
+    temporal_resolution: static
+    crs: EPSG:4326
+    units: {elevation: m}
+    formats: [COG, GeoTIFF]
+    licence: Copernicus DEM free and open, attribution required
+    attribution: ESA / Copernicus DEM
+    access_method: Public AWS Open Data COG bucket
+    authentication: none
+    update_frequency: static release
+    limitations:
+      - Surface model (DSM) includes vegetation and structures, not bare earth.
+      - N00 tiles not acquired; the county's 0.01 degree northern sliver is uncovered.
+      - 30 m is finer than any current NCI climate product; resampling must be documented.
+    access_status: publicly_accessible
+    processing_status: "acquired; county window derivative written"
+    last_verified: "2026-11-27"
+    connector: copernicus-dem-glo30
+    priority: 4
+
+  - id: soilgrids-v2
+    provider: ISRIC World Soil Information
+    title: SoilGrids 2.0 soil properties
+    identifier: clay, phh2o, soc (0-5cm and 5-15cm means)
+    version: "SoilGrids 2.0 (2020)"
+    url: https://maps.isric.org
+    purpose: Soil context for agricultural interpretation and land capability.
+    variables: [clay, phh2o, soc]
+    temporal_coverage: static
+    spatial_coverage: Nyeri window subset
+    spatial_resolution: 250 m
+    temporal_resolution: static
+    crs: EPSG:4326
+    units: {clay: "g/kg (documented)", phh2o: "pH x 10 (documented)", soc: "dg/kg (documented)"}
+    formats: [GeoTIFF]
+    licence: CC BY 4.0
+    attribution: ISRIC — World Soil Information, SoilGrids 2.0
+    access_method: OGC WCS 2.0.1 GetCoverage with spatial subset
+    authentication: none
+    update_frequency: static release
+    limitations:
+      - Model predictions with published uncertainty, not field measurements.
+      - 250 m resolution cannot support field-level decisions.
+      - Integer scaling must be confirmed from DescribeCoverage before conversion.
+    access_status: publicly_accessible
+    processing_status: "acquired; scaling not applied"
+    last_verified: "2026-11-27"
+    connector: soilgrids-v2
+    priority: 5
+
+  - id: sentinel-2-l2a
+    provider: Copernicus / ESA
+    title: Sentinel-2 L2A surface reflectance
+    identifier: sentinel-2-l2a (Element 84 earth-search STAC)
+    version: "L2A, processing baseline as reported per scene"
+    url: https://earth-search.aws.element84.com/v1
+    purpose: Vegetation and land-cover monitoring; NDVI/NDMI computation in Stage 06.
+    variables: [B02, B03, B04, B08, SCL]
+    temporal_coverage: "2015-present; inventory requested for 2025"
+    spatial_coverage: Scenes intersecting the Nyeri window
+    spatial_resolution: 10/20/60 m by band
+    temporal_resolution: ~5-day revisit (two satellites)
+    crs: EPSG:4326 in STAC metadata; UTM per scene
+    units: {reflectance: dimensionless}
+    formats: [COG, STAC JSON]
+    licence: Copernicus Sentinel data, free and open
+    attribution: Contains modified Copernicus Sentinel data
+    access_method: Public STAC search over AWS Open Data
+    authentication: none for the AWS mirror
+    update_frequency: continuous
+    limitations:
+      - Cloud cover limits usable observations, especially in the long rains.
+      - Scene inventory only in Stage 02; no pixels or indices acquired.
+      - Cloud masking (SCL) required before any vegetation index.
+    access_status: publicly_accessible
+    processing_status: "scene inventory acquired; no pixels"
+    last_verified: "2026-11-27"
+    connector: sentinel-2-l2a
+    priority: 3
+
+  - id: sentinel-1-grd
+    provider: Copernicus / ESA
+    title: Sentinel-1 GRD radar backscatter
+    identifier: sentinel-1-grd (Element 84 earth-search STAC)
+    version: "GRD, as reported per scene"
+    url: https://earth-search.aws.element84.com/v1
+    purpose: Cloud-independent surface-water and flood observation, land-surface change.
+    variables: [VV, VH]
+    temporal_coverage: "2014-present; inventory requested for 2025"
+    spatial_coverage: Scenes intersecting the Nyeri window
+    spatial_resolution: ~10 m
+    temporal_resolution: 6-12 day revisit
+    crs: per scene
+    units: {backscatter: dB}
+    formats: [COG, STAC JSON]
+    licence: Copernicus Sentinel data, free and open
+    attribution: Contains modified Copernicus Sentinel data
+    access_method: Public STAC search over AWS Open Data
+    authentication: none for the AWS mirror
+    update_frequency: continuous
+    limitations:
+      - Radar backscatter does not directly identify flood extent without processing and validation.
+      - Steep terrain causes layover and shadow in Nyeri's highlands.
+    access_status: publicly_accessible
+    processing_status: "scene inventory acquired; no pixels"
+    last_verified: "2026-11-27"
+    connector: sentinel-1-grd
+    priority: 3
+
+  - id: noaa-gfs
+    provider: NOAA NCEP
+    title: NOAA GFS 0.25 degree forecast
+    identifier: gfs.tCCz.pgrb2.0p25
+    version: "GFS v16 operational"
+    url: https://nomads.ncep.noaa.gov/
+    purpose: Forecast reference product and comparison baseline; not a local NCI forecast.
+    variables: [TMP_2m, RH_2m, PRES_surface]
+    temporal_coverage: "current cycles only, 16-day horizon"
+    spatial_coverage: Global, subset around Nyeri
+    spatial_resolution: 0.25 degrees (~28 km)
+    temporal_resolution: 6-hourly cycles, hourly forecast steps
+    crs: EPSG:4326
+    units: {TMP_2m: K, RH_2m: percent, PRES_surface: Pa}
+    formats: [GRIB2]
+    licence: US Government open data
+    attribution: NOAA/NCEP Global Forecast System
+    access_method: NOMADS filter service with subregion and variable selection
+    authentication: none; fair-use limits
+    update_frequency: four cycles per day
+    limitations:
+      - Global model with ~28 km cells; not locally validated for Nyeri.
+      - Only forecast hour 000 acquired in Stage 02.
+      - Must never be presented as an official KMD product or an NCI forecast.
+    access_status: publicly_accessible
+    processing_status: "single cycle acquired; meteorological decoding is Stage 09"
+    last_verified: "2026-11-27"
+    connector: noaa-gfs
+    priority: 6
+
+  - id: chirps-v3
+    provider: Climate Hazards Center, UC Santa Barbara
+    title: CHIRPS v3 monthly rainfall
+    identifier: chirps-v3.0.YYYY.MM.tif (Africa domain)
+    version: "v3.0"
+    url: https://data.chc.ucsb.edu/products/CHIRPS/v3.0/monthly/africa/tifs/
+    purpose: Rainfall climatology, anomalies, seasonal comparison and drought indicators.
+    variables: [precipitation]
+    temporal_coverage: "1981-present"
+    spatial_coverage: Africa domain (20W-55E, 40S-40N)
+    spatial_resolution: 0.05 degrees (~5.5 km)
+    temporal_resolution: monthly (also pentad, dekad, daily)
+    crs: EPSG:4326
+    units: {precipitation: mm/month}
+    formats: [GeoTIFF, COG, NetCDF, BIL]
+    licence: Public research data; citation required
+    attribution: Climate Hazards Center, UC Santa Barbara (CHIRPS v3)
+    access_method: Public HTTPS archive, directory listing per month
+    authentication: none
+    update_frequency: monthly (final), pentadal (preliminary)
+    limitations:
+      - Satellite-gauge estimate, not a station measurement.
+      - Reduced skill in complex terrain and at daily/sub-county scale.
+      - Preliminary and final products differ and are not interchangeable.
+    access_status: temporarily_unavailable
+    processing_status: not_acquired
+    notes: >
+      The data host data.chc.ucsb.edu did not accept TCP connections from the
+      build environment on 2026-11-27 (45 s connect timeout, repeated). The
+      public API and archive paths are documented and the connector is
+      implemented; no file was downloaded and no acquisition is claimed.
+    last_verified: "2026-11-27"
+    connector: chirps-v3
+    priority: 1
+
+  - id: era5-land
+    provider: ECMWF / Copernicus C3S
+    title: ERA5-Land hourly reanalysis
+    identifier: reanalysis-era5-land
+    version: "latest CDS release"
+    url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land
+    purpose: Temperature, precipitation, soil moisture and radiation context from 1950.
+    variables: [2m_temperature, total_precipitation, volumetric_soil_water_layer_1, surface_net_solar_radiation]
+    temporal_coverage: "1950-present"
+    spatial_coverage: Global; Nyeri extraction planned
+    spatial_resolution: 0.1 degrees (~9 km)
+    temporal_resolution: hourly
+    crs: EPSG:4326
+    units: {2m_temperature: K, total_precipitation: m, soil_moisture: "m3/m3", radiation: "J/m2"}
+    formats: [NetCDF, GRIB, Zarr]
+    licence: Copernicus licence, attribution required
+    attribution: "Contains modified Copernicus Climate Change Service information"
+    access_method: CDS API with spatial subset (area) and variable selection
+    authentication: CDS account, personal access token, per-dataset licence acceptance
+    update_frequency: daily (ERA5-Land-T near real time)
+    limitations:
+      - Reanalysis, not observation.
+      - Accumulated precipitation requires de-accumulation and unit conversion.
+      - Token is absent; no request has been made.
+    access_status: credentials_required
+    processing_status: not_acquired
+    last_verified: "2026-11-27"
+    connector: era5-land
+    priority: 1
+
+  - id: gpm-imerg
+    provider: NASA GES DISC
+    title: GPM IMERG precipitation
+    identifier: GPM_3IMERGDF / GPM_3IMERGHH
+    version: "V07"
+    url: https://gpm.nasa.gov/data/imerg
+    purpose: Precipitation monitoring, event analysis and shorter-term comparison.
+    variables: [precipitation]
+    temporal_coverage: "2000-present"
+    spatial_coverage: Global; Nyeri subset planned
+    spatial_resolution: 0.1 degrees
+    temporal_resolution: 30 minutes, daily
+    crs: EPSG:4326
+    units: {precipitation: mm/day}
+    formats: [NetCDF4, HDF5]
+    licence: NASA open data; Earthdata terms
+    attribution: NASA GPM IMERG
+    access_method: GES DISC subsetting service (Earthdata authenticated)
+    authentication: NASA Earthdata Login plus GES DISC application authorisation
+    update_frequency: Early ~4 h, Final ~3.5 months
+    limitations:
+      - Early, Late and Final runs differ in latency and accuracy and must not be mixed.
+      - Satellite-only retrieval has terrain and orographic limitations.
+      - Credentials absent; no request has been made.
+    access_status: registration_required
+    processing_status: not_acquired
+    last_verified: "2026-11-27"
+    connector: gpm-imerg
+    priority: 2
+
+  - id: modis-vegetation
+    provider: NASA LP DAAC
+    title: MODIS MOD13Q1 vegetation indices
+    identifier: MOD13Q1 v061
+    version: "v061"
+    url: https://lpdaac.usgs.gov/products/mod13q1v061/
+    purpose: 16-day vegetation condition where Sentinel-2 cloud cover prevents observation.
+    variables: [NDVI, EVI, pixel_reliability]
+    temporal_coverage: "2000-present"
+    spatial_coverage: Global sinusoidal tiles; Nyeri tile h21v08/h21v09
+    spatial_resolution: 250 m
+    temporal_resolution: 16 days
+    crs: MODIS sinusoidal
+    units: {NDVI: dimensionless scaled integer}
+    formats: [HDF4]
+    licence: NASA open data
+    attribution: NASA MODIS Land Team
+    access_method: LP DAAC / Earthdata
+    authentication: NASA Earthdata Login
+    update_frequency: 16 days
+    limitations:
+      - Quality flags (pixel reliability) must be applied; the raw composite includes poor pixels.
+      - Sinusoidal projection requires reprojection for NCI use.
+      - Credentials absent; no request has been made.
+    access_status: registration_required
+    processing_status: not_acquired
+    last_verified: "2026-11-27"
+    connector: modis-vegetation
+    priority: 3
+
+  - id: srtm-30m
+    provider: NASA / USGS
+    title: SRTM 1 arc-second elevation
+    identifier: SRTMGL1 v003
+    version: "v003"
+    url: https://lpdaac.usgs.gov/products/srtmgl1v003/
+    purpose: Elevation alternative to Copernicus DEM; retained for cross-checking.
+    variables: [elevation]
+    temporal_coverage: "2000 mission"
+    spatial_coverage: Global 60N-56S
+    spatial_resolution: 1 arc-second (~30 m)
+    temporal_resolution: static
+    crs: EPSG:4326
+    units: {elevation: m}
+    formats: [GeoTIFF, HGT]
+    licence: NASA open data
+    attribution: NASA/USGS SRTM
+    access_method: LP DAAC / Earthdata
+    authentication: NASA Earthdata Login
+    update_frequency: static
+    limitations:
+      - C-band radar surface model from 2000; vegetation and buildings included.
+      - Not acquired; Copernicus DEM GLO-30 used instead for the initial elevation layer.
+    access_status: registration_required
+    processing_status: not_acquired
+    last_verified: "2026-11-27"
+    priority: 4
+
+  - id: esa-worldcover
+    provider: European Space Agency
+    title: ESA WorldCover 10 m land cover
+    identifier: ESA_WorldCover_10m_2021_v200
+    version: "v200 (2021)"
+    url: https://esa-worldcover.org/
+    purpose: Land-cover classification for agricultural and environmental context.
+    variables: [land_cover_class]
+    temporal_coverage: "2020, 2021"
+    spatial_coverage: Global 3x3 degree tiles; Nyeri in S03E036
+    spatial_resolution: 10 m
+    temporal_resolution: annual epochs
+    crs: EPSG:4326
+    units: {land_cover_class: class code}
+    formats: [COG, GeoTIFF]
+    licence: CC BY 4.0
+    attribution: ESA WorldCover project
+    access_method: Public AWS Open Data COG bucket and Terrascope
+    authentication: none
+    update_frequency: annual epochs
+    limitations:
+      - Single-epoch maps do not support change detection without a second epoch.
+      - The 135 MB tile exceeds the Stage 02 storage budget; not acquired.
+      - Class accuracy varies by land-cover type.
+    access_status: publicly_accessible
+    processing_status: not_acquired
+    notes: Access verified (HTTP 206 range request). Deferred to Stage 06 with a windowed COG read strategy.
+    last_verified: "2026-11-27"
+    priority: 5
+
+  - id: kmd-county-products
+    provider: Kenya Meteorological Department
+    title: KMD county forecasts, advisories and historical observations
+    identifier: KMD public products and station records
+    version: "operational"
+    url: https://meteo.go.ke/our-products/county-forecasts/
+    purpose: Authoritative national forecasts, warnings and station observations for Nyeri.
+    variables: [rainfall, temperature, wind, official_forecast, advisory]
+    temporal_coverage: "varies by product"
+    spatial_coverage: Kenya; county products and station network
+    spatial_resolution: county and station
+    temporal_resolution: "daily to seasonal"
+    crs: "station coordinates; not published as an open dataset"
+    units: {}
+    formats: [web, PDF, "institutional data"]
+    licence: Government of Kenya; redistribution requires permission
+    attribution: Kenya Meteorological Department
+    access_method: Public web products; station data by formal institutional request
+    authentication: institutional request
+    update_frequency: operational
+    limitations:
+      - Station-level historical records are not openly downloadable.
+      - Redistribution and commercial use are restricted.
+      - KMD products must be presented as official and kept separate from NCI experimental output.
+      - No request has been submitted.
+    access_status: formal_permission_required
+    processing_status: not_acquired
+    last_verified: "2026-11-27"
+    priority: 1
+
+  - id: kmd-enacts
+    provider: Kenya Meteorological Department / IRI
+    title: ENACTS gridded climate products and Maprooms
+    identifier: KMD ENACTS
+    version: "operational"
+    url: https://meteo.go.ke/Services/climate-data-management/
+    purpose: National gridded rainfall and temperature with station merging.
+    variables: [rainfall, temperature]
+    temporal_coverage: "1981-present (as published)"
+    spatial_coverage: Kenya
+    spatial_resolution: "~4-5 km"
+    temporal_resolution: "daily, dekadal, monthly"
+    crs: EPSG:4326
+    units: {rainfall: mm, temperature: degC}
+    formats: [Maproom, "gridded data by agreement"]
+    licence: Government of Kenya; institutional agreement required
+    attribution: Kenya Meteorological Department / IRI ENACTS
+    access_method: Maproom web interface; data through institutional agreement
+    authentication: institutional agreement
+    update_frequency: operational
+    limitations:
+      - Requires a data-sharing agreement; not openly downloadable.
+      - Gridded product is station-interpolated, not independent ward observation.
+      - No request has been submitted.
+    access_status: formal_permission_required
+    processing_status: not_acquired
+    last_verified: "2026-11-27"
+    priority: 1
+
+  - id: kaop
+    provider: Kenya Agricultural Observatory Platform (ILRI)
+    title: Kenya Agricultural Observatory Platform agrometeorology
+    identifier: KAOP
+    version: "operational portal"
+    url: https://kenya.agdatahub.ilri.org/
+    purpose: Agricultural and agrometeorological context for advisory work.
+    variables: [rainfall, temperature, advisory, crop_calendar]
+    temporal_coverage: "varies"
+    spatial_coverage: Kenya, ward and station level
+    spatial_resolution: "point / ward"
+    temporal_resolution: daily
+    crs: unknown
+    units: {}
+    formats: [web, "download where offered"]
+    licence: "not yet reviewed"
+    attribution: ILRI / KAOP
+    access_method: Portal; API and bulk access not yet confirmed
+    authentication: not yet determined
+    update_frequency: operational
+    limitations:
+      - Access route and licence have not been verified; no download attempted.
+      - Ward-level agrometeorology would need independent validation before use.
+    access_status: investigating
+    processing_status: not_acquired
+    last_verified: "2026-11-27"
+    priority: 5

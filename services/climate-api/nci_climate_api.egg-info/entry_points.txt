@@ -1,0 +1,11 @@
+[console_scripts]
+nci-analytics = nci_analytics.cli:main
+nci-forecast = nci_forecast.cli:main
+nci-geo = nci_geo.cli:main
+nci-governance = nci_governance.cli:main
+nci-ingest = nci_ingest.cli:main
+nci-insights = nci_insights.cli:main
+nci-live = nci_live.cli:main
+nci-process = nci_process.cli:main
+nci-risk = nci_risk.cli:main
+nci-verify = nci_verify.cli:main

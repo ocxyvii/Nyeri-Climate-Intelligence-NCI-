@@ -1,0 +1,13 @@
+app
+nci_admin
+nci_analytics
+nci_db
+nci_forecast
+nci_geo
+nci_governance
+nci_ingest
+nci_insights
+nci_live
+nci_process
+nci_risk
+nci_verify
