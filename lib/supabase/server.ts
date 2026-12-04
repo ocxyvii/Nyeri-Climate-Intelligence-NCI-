@@ -22,8 +22,10 @@ export async function createSupabaseServerClient() {
             cookieStore.set(name, value, options);
           }
         } catch {
-          // Called from a Server Component: cookies are read-only. Session
-          // refresh is handled by middleware.ts via updateSession().
+          // Called from a Server Component: cookies are read-only. Vercel
+          // Services cannot run Next.js Edge middleware, so automatic session
+          // refresh is unavailable there; the browser client refreshes the
+          // session and admin pages re-check it on each request.
         }
       },
     },
