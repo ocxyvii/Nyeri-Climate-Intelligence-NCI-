@@ -1,4 +1,4 @@
-# NCI Nyeri Geographic Register
+# NCI Nyeri Administrative Register
 
 **Edition:** Stage 16, 2026-12-03
 **Coverage:** Nyeri County, Kenya (county code 019)
@@ -60,7 +60,7 @@ Mukurwe-ini keeps the stored technical name `Mukurweni` so existing live-locatio
 
 Sub-county → constituency context is derived from the wards each sub-county contains, not asserted as a separate boundary relationship. Kieni East and Kieni West are separate records and separate selections; neither is labelled "Kieni".
 
-Boundary status: **withheld**, not missing by accident. `NCI_BOUNDARY_PROVENANCE.md` records why no polygon is published.
+Boundary status: **withheld**, not missing by accident. `NCI_GEOGRAPHIC_DATA_PROVENANCE.md` records why no polygon is published.
 
 ---
 

@@ -141,9 +141,9 @@ A published sub-county layer would have shown boundaries crossing into neighbour
 | `/geo/point?lon=36.9667&lat=-0.4188` | ward `Ruring'u`, parent id, 126.1 m from the boundary |
 | `/geo/point?level=sub_county` | 404 with an explicit withheld-geometry message |
 
-`/geo/point` initially returned 503 for every valid point because UUID identifiers were passed to a string-typed response model. The serialization was fixed and the endpoint retested to 200; see `NCI_GEOGRAPHIC_API_TESTS.md` §4.2.
+`/geo/point` initially returned 503 for every valid point because UUID identifiers were passed to a string-typed response model. The serialization was fixed and the endpoint retested to 200; see `NCI_GEOGRAPHIC_TEST_RESULTS.md` §4.2.
 
-Full request/response evidence is in `NCI_GEOGRAPHIC_API_TESTS.md`.
+Full request/response evidence is in `NCI_GEOGRAPHIC_TEST_RESULTS.md`.
 
 ---
 

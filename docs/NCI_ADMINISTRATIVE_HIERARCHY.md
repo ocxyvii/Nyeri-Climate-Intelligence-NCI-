@@ -160,3 +160,5 @@ Both totals are enforced by the migration's acceptance block.
 - Sub-county boundaries are **not published**. Records and memberships are authoritative; polygons are withheld pending an authoritative sub-county boundary source.
 - Constituency and ward polygons do not perfectly nest in the acquired source edition. This is recorded, not smoothed away; see `NCI_BOUNDARY_VALIDATION_REPORT.md`.
 - No official IEBC ward code is stored, because none was present in the acquired edition. `external_id` is the source feature identifier, not an official code.
+- **Country** is represented as the jurisdiction of the county row (`counties.country_code = KE`, county 019). It is not duplicated as an `admin_areas` row because there is no second Kenyan county in this database and no country geometry loaded.
+- **Administrative divisions, locations, sublocations and villages** are supported by the `administrative_level` enum (`division`, `location`, `other`) but no rows are loaded. No authoritative Nyeri register or geometry for those levels was acquired, so none was inferred from ward names. The hierarchy stops at ward; this is a known coverage limit, not a completed layer.

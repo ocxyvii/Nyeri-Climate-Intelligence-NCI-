@@ -1,109 +1,123 @@
-# NCI design system
+# NCI Design System
 
-The visual language is a scientific intelligence workspace: dense but calm,
-neutral surfaces, one brand colour, and colour used to encode meaning rather
-than decoration. Light is the default; dark is an explicit preference.
+**Implementation:** `app/globals.css`, `components/ui/kit.tsx`, `components/charts/charts.tsx`.
 
-## Principles
+The design system is deliberately small. It uses one token set, one shared page header, one panel, one data-label language and a compact SVG chart family. There is no component library dependency and no second visual system.
 
-1. **Data first.** No hero image, gradient or animation competes with a value.
-2. **One accent.** Deep pine marks navigation and primary actions. Rainfall is
-   blue, heat is amber, positive is green, danger is red — never interchangeable.
-3. **Borders, not shadows.** Structure comes from 1 px rules and surface
-   changes, matching the cartographic language of the map.
-4. **Numbers are monospaced.** Units sit beside the value in a smaller sans face.
-5. **Colour is never the only signal.** Status badges carry text; charts carry
-   axes, units and a data table; missing data is a visible gap.
+## 1. Principles
 
-## Tokens
+1. **Evidence before decoration.** A chart exists only when it carries a stored series. No ornamental chart is added to fill a layout.
+2. **Provenance is part of the component.** Units, period, source, retrieval time and limitations sit beside the value, not behind a separate “about” page.
+3. **A gap is a gap.** Missing values break a line or show “missing”; they are never interpolated or replaced with zero.
+4. **The map states its limits.** A boundary map is not a climate surface. Point forecasts are labelled as points.
+5. **Authority is explicit.** Official warnings, reviewed NCI alerts and experimental signals use different labels and are never merged.
+6. **One grid cell is not a ward.** Location context follows the value wherever the value is shown.
 
-Defined once in `app/globals.css` as CSS custom properties, exposed to Tailwind
-through `@theme`. Components use the Tailwind names, never raw hex values.
+## 2. Colour tokens
 
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `--surface` / `paper` | `#f5f4ef` | `#0c1213` | Page background |
-| `--surface-raised` | `#fdfcf9` | `#121b1c` | Panels, cards, tables |
-| `--surface-inset` | `#eceae2` | `#080e0f` | Wells, inactive areas |
-| `--ink` | `#111a1b` | `#e8ece6` | Primary text |
-| `--ink-soft` | `#495759` | `#a9b6b2` | Body secondary |
-| `--ink-faint` | `#6f7d7e` | `#7f8e8a` | Metadata, captions |
-| `--rule` | `#dad8ce` | `#24312e` | Borders and dividers |
-| `--rule-strong` | `#b7b9ae` | `#3a4b46` | Emphasis borders, inputs |
-| `--brand` / `deep` | `#0d3a36` | `#10211f` | Sidebar, primary action |
-| `--on-brand` | `#f3f4ee` | `#eef2ec` | Text on brand surfaces |
-| `--rain` / `water` | `#1d5c86` | `#6fa9cf` | Rainfall, water, information |
-| `--heat` | `#9a5417` | `#d99a5c` | Temperature |
-| `--positive` | `#2b6a4d` | `#7db79a` | Available, healthy, good |
-| `--warning` | `#8a5a12` | `#d3a35a` | Watch, experimental, caution |
-| `--danger` | `#982c2c` | `#e08a86` | Rejected, unavailable, stop |
-| `--wash` | `#e9ece3` | `#141e1d` | Subtle section fill |
-| `--grid` | `#dedcd2` | `#22302d` | Chart grid lines |
+Light is the default. Dark is an explicit stored preference and is applied before first paint.
 
-Map ramps live separately in `lib/map-style.ts`: sequential rainfall,
-temperature and elevation; diverging anomaly; categorical land cover; a declared
-no-data colour.
+| Token | Light | Purpose |
+|---|---|---|
+| `--surface` | `#f5f4ef` | Page background |
+| `--surface-raised` | `#fdfcf9` | Cards and panels |
+| `--surface-inset` | `#eceae2` | Inset and wash |
+| `--ink` | `#111a1b` | Primary text |
+| `--ink-soft` | `#495759` | Secondary text |
+| `--ink-faint` | `#6f7d7e` | Metadata and labels |
+| `--rule` | `#dad8ce` | Default border |
+| `--brand` | `#0d3a36` | NCI identity and primary action |
+| `--water` | `#1d5c86` | Rainfall and water |
+| `--heat` | `#9a5417` | Temperature and heat |
+| `--positive` | `#2b6a4d` | Available/healthy |
+| `--warning` | `#8a5a12` | Delayed, experimental or caution |
+| `--danger` | `#982c2c` | Failed or stopped |
+| `--signal` | `#9a5a12` | Freshness/attention marker |
 
-## Typography
+Dark values are defined in `[data-theme="dark"]`. Colours are used through Tailwind token aliases (`bg-paper`, `text-ink`, `border-rule`, `text-water`, etc.), so a colour is defined once.
 
-* Sans: Inter, with tabular figures where numbers align.
-* Mono: IBM Plex Mono for labels, units, identifiers, timestamps and all
-  eyebrow/status text.
-* Scale: page title 26–30 px; panel title 15–16 px; body 12.5–14 px; metadata
-  10–11.5 px. Headings are not oversized: the dashboard title is the only
-  30 px element on a page.
+## 3. Typography
 
-## Spacing and layout
+- **Interface:** Inter (`--font-inter`), with system sans fallback.
+- **Data and labels:** IBM Plex Mono (`--font-plex-mono`).
+- Page titles: 26–30 px, medium weight, tight tracking.
+- Section headings: 15–18 px.
+- Body: 12.5–14 px with relaxed leading.
+- Data labels: 9.5–11 px uppercase mono with letter spacing.
+- Numeric values use tabular mono so digits align in tables and stat rows.
+- Text wrapping uses `text-wrap: balance` for headings and `text-wrap: pretty` for paragraphs.
 
-* Content max width 1180 px (report 900 px, data 1240 px map page).
-* Panel padding 20 px; section gap 20 px; grid gap 16–32 px.
-* The sidebar is 236 px at ≥1024 px; content is full width below that.
-* Tables scroll horizontally inside their panel; the page itself does not.
+## 4. Layout and spacing
 
-## Components
+- Desktop shell: 252 px navigation rail and a fluid content column.
+- Content maximum: 1180 px (1240 px on the map), centred.
+- Panels use 1 px rule borders and 20 px padding.
+- Page sections use 20–32 px vertical rhythm.
+- Grids collapse from one column on mobile to two/four at `sm`/`lg`.
+- Wide data tables scroll horizontally inside their panel; the page itself does not overflow.
+- The map has a fixed responsive height and a toolbar below the canvas.
 
-`components/ui/kit.tsx`
+## 5. Components
 
-* `Badge` — text status with tone: ok, warn, stop, info, muted.
-* `PageHeader` — eyebrow, title, intro, badges, actions.
-* `Panel` — titled bordered section with optional note and action.
-* `Stat` — label, large mono value, unit, note, optional semantic tone.
-* `Unavailable` — dashed panel that names the missing capability and its cause.
-* `EmptyState` — explicit empty result with an optional next step.
-* `KeyValue` — compact definition list.
-* `SourceLine` — separated provenance and limitation line.
+### PageHeader
+Eyebrow, title, intro, badges and optional actions. The intro carries the data caveat before the first number.
 
-`components/charts/charts.tsx`
+### Panel
+One bordered surface with an optional title, note and action. Panels are never nested decoratively.
 
-* `LineChart` — gaps for missing periods, zero line when relevant, min/max and
-  missing-count footer.
-* `BarChart` — zero baseline, diverging negatives in the heat colour.
-* `ChartTable` — collapsed accessible table of the same points.
+### Stat
+Label, large mono value, unit and a short note. Used in a wrapped grid. Missing values render `—` with an explanation, not `0`.
 
-`AppShell` — navigation, data-through footer, theme toggle, mobile dialog.
-`SitePicker` — labelled select that preserves other query parameters.
+### Badge
+Five tones: `ok`, `warn`, `stop`, `muted`, `info`. Badges describe data and authority states, not decoration.
 
-## Charts
+### Unavailable / EmptyState
+Named states distinguish no stored source, provider not connected, delayed data, validation failure, location not covered and service failure. An error is never hidden behind an empty chart.
 
-* Units in the caption and in the footer range.
-* Baseline stated whenever an anomaly is drawn.
-* No smoothing, interpolation or truncated y-axis presented as a full range.
-* Missing months are gaps and counted under the chart.
-* Charts are `role="img"` with a sentence describing area, variable and period.
-* The table alternative means the chart is never the only access to the values.
+### SourceLine
+The footer of a data panel: source, unit, baseline, period, retrieval time, spatial resolution and limitation. It is a required part of a data presentation.
 
-## Themes
+### KeyValue
+Compact definition rows for provenance and model metadata.
 
-* `app/layout.tsx` applies a stored `nci-theme` value before first paint.
-* `ThemeToggle` writes the attribute and localStorage. If storage is blocked,
-  the theme still applies for the view.
-* MapLibre attribution and basemap remain legible in both themes; the raster
-  basemap is not recoloured, so it is presented as orientation only.
-* Status colours have separate dark values with tested contrast against
-  `--surface`.
+### LocationPicker
+A shared hierarchical picker with search, parent context, persistent default and explicit “values at parent constituency” wording.
 
-## Print
+### Charts
+`LineChart`, `BarChart` and `ChartTable`:
+- meaningful title in the containing panel;
+- description/note;
+- unit on the axis summary;
+- source and retrieval time in `SourceLine`;
+- missing periods counted and shown;
+- zero line for anomalies;
+- accessible `role="img"` label;
+- native SVG `<title>` tooltips on every line-chart point, including missing points;
+- data table disclosure for exact values;
+- no animation dependency.
 
-Reports remove navigation, header controls and action buttons (`.no-print`), set
-white background and black text, and avoid breaking a panel across pages.
-Charts remain SVG and print sharply.
+## 6. Interaction states
+
+- Focus: 2 px outline with 2 px offset using `--focus`.
+- Hover: wash background or underline, never colour alone.
+- Disabled: native disabled attribute and reduced emphasis.
+- Loading: a textual status (`Loading map…`, `Loading validated boundaries…`), not a blank panel.
+- Error: an inline `role="alert"` with a retry action where retry can help.
+- Live region: selected area, marker details and map status use `aria-live="polite"`.
+- Motion: all animation is suppressed under `prefers-reduced-motion: reduce`.
+
+## 7. Dark mode
+
+Dark mode is a preference, not the default. The theme is applied before first paint from `localStorage["nci-theme"]`; the toggle exposes `aria-pressed` and an explicit label. Map attribution, controls and boundary colours remain legible because they use tokens or explicit high-contrast values.
+
+## 8. Translation
+
+`lib/i18n.ts` defines `en` and `sw` dictionaries, a typed `MessageKey`, a `t(locale, key)` function and a locale-aware date helper. Navigation labels are already routed through the English dictionary. The visible locale switch is deferred until the full safety and provenance copy is translated and reviewed; showing a partial switch would be worse than English-only.
+
+## 9. What the system deliberately avoids
+
+- No decorative gradients, glass cards or chartjunk.
+- No colour-only meaning; every state also has text.
+- No raw raster loaded into the browser.
+- No fabricated values for missing fields.
+- No second icon library or CSS framework.

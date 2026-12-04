@@ -111,8 +111,20 @@ export function LineChart({
           />
         ))}
         {points.map((point, index) =>
-          point.value === null ? null : (
-            <circle key={`${point.label}-${index}`} cx={x(index)} cy={y(point.value)} r={1.8} fill={color} />
+          point.value === null ? (
+            <circle
+              key={`${point.label}-${index}`}
+              cx={x(index)}
+              cy={pad.top + innerH}
+              r={2}
+              fill="transparent"
+            >
+              <title>{`${point.label}: missing`}</title>
+            </circle>
+          ) : (
+            <circle key={`${point.label}-${index}`} cx={x(index)} cy={y(point.value)} r={2.2} fill={color}>
+              <title>{`${point.label}: ${point.value.toFixed(2)} ${unit}`}</title>
+            </circle>
           ),
         )}
       </svg>

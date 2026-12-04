@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 import { LineChart } from "@/components/charts/charts";
-import { SitePicker } from "@/components/site-picker";
+import { LocationPicker } from "@/components/location-picker";
+import { NyeriMap } from "@/components/nyeri-map";
 import { Badge, PageHeader, Panel, SourceLine, Stat, Unavailable } from "@/components/ui/kit";
 import {
   formatDate,
@@ -149,8 +150,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
             </>
           }
         />
-        <div className="no-print">
-          <SitePicker sites={sites} value={site} />
+        <div className="no-print w-full sm:w-auto">
+          <LocationPicker sites={sites} value={site} />
         </div>
       </div>
 
@@ -253,6 +254,18 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
                   value={formatNumber(today.wind_gusts_10m_max as number, 1)}
                   unit={windUnit}
                   note={weatherCodeLabel(today.weather_code as number | null)}
+                />
+                <Stat
+                  label="Humidity now"
+                  value={formatNumber(liveForecast.hourly.variables["relative_humidity_2m"]?.values[0], 0)}
+                  unit="%"
+                  note="Model value at 2 m"
+                />
+                <Stat
+                  label="Wind now"
+                  value={formatNumber(liveForecast.hourly.variables["wind_speed_10m"]?.values[0], 1)}
+                  unit={windUnit}
+                  note={`Gust ${formatNumber(liveForecast.hourly.variables["wind_gusts_10m"]?.values[0], 1)} ${windUnit}`}
                 />
               </div>
 
@@ -364,6 +377,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
                     <p className="text-[12.5px] text-ink">Active NCI alerts</p>
                     <Badge tone={activeAlerts.length > 0 ? "warn" : "muted"}>{activeAlerts.length}</Badge>
                   </div>
+                  <Link href="/predictions" className="flex items-center justify-between gap-3 border border-dashed border-rule px-3 py-2 hover:bg-wash">
+                    <p className="text-[12.5px] text-ink-soft">Experimental predictive signals</p>
+                    <Badge tone="muted">not warnings</Badge>
+                  </Link>
                 </div>
                 {activeAlerts.length > 0 ? (
                   <ul className="mt-3 space-y-2">
@@ -441,6 +458,48 @@ export default async function OverviewPage({ searchParams }: { searchParams: Sea
           </section>
         </>
       ) : null}
+
+      <section aria-label="Map preview" className="mt-6 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+        <div className="card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule px-4 py-2.5">
+            <p className="text-[13px] font-medium text-ink">Map preview · Nyeri County</p>
+            <Link href={`/map?site=${encodeURIComponent(site)}`} className="font-mono text-[10px] uppercase tracking-[0.08em] text-brand underline underline-offset-2">
+              Open full map
+            </Link>
+          </div>
+          <NyeriMap heightClass="h-[280px] w-full md:h-[330px]" initialLevels={{ ward: true }} />
+        </div>
+        <Panel title="Data health" note="Every source states whether it is current, delayed or unusable. Calculation time is not data recency.">
+          <ul className="divide-y divide-rule text-[12px]">
+            {liveProviders.length === 0 ? (
+              <li className="py-2 text-ink-soft">No live provider has reported health. Only stored reanalysis and indicators are available.</li>
+            ) : (
+              liveProviders.map((provider) => (
+                <li key={provider.product} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                  <div>
+                    <p className="text-ink">{provider.name}</p>
+                    <p className="mt-0.5 font-mono text-[10px] text-ink-faint">
+                      {provider.latest_data_at ? `latest ${formatDateTime(provider.latest_data_at)}` : "never succeeded"}
+                    </p>
+                  </div>
+                  <Badge tone={freshnessTone(provider.freshness)}>{provider.freshness_label}</Badge>
+                </li>
+              ))
+            )}
+            {freshness[0] ? (
+              <li className="py-2 text-ink-soft">
+                Stored indicators: latest period {formatDate(freshness[0].latest_period_end)} · last successful run{" "}
+                {formatDateTime(freshness[0].last_successful_run)} · {freshness.reduce((sum, row) => sum + row.failed_runs, 0)} failed run(s).
+              </li>
+            ) : null}
+          </ul>
+          <SourceLine>
+            {liveForecast
+              ? `${liveForecast.provider} forecast is ${liveForecast.freshness.label.toLowerCase()}. Reanalysis coverage ends 2025-12-31.`
+              : "No live forecast is stored. Historical indicators remain available and are labelled by period."}
+          </SourceLine>
+        </Panel>
+      </section>
 
       <section aria-label="Climate insights" className="mt-6">
         <Panel

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BarChart, LineChart } from "@/components/charts/charts";
 import { Badge, PageHeader, Panel, SourceLine, Stat } from "@/components/ui/kit";
 import { formatDate, formatDateTime, formatNumber, signed } from "@/lib/format";
+import { freshnessTone, loadForecast, loadLocations, type FreshnessState } from "@/lib/live";
 import type { Coverage } from "@/lib/risk";
 import type { SummaryRow } from "@/lib/analytics";
 import {
@@ -28,16 +29,37 @@ type SiteComparison = {
   trendConclusion: string | null;
 };
 
+type ForecastRow = {
+  site: string;
+  rain24: number;
+  rain72: number;
+  rain7: number;
+  peakHourly: number | null;
+  state: FreshnessState;
+  stateLabel: string;
+  validTo: string | null;
+};
+
 export default async function InstitutionalPage() {
   const sites = await loadSites();
-  const [infos, summaries, trendSets, coverage, freshness, riskCoverage] = await Promise.all([
+  const [infos, summaries, trendSets, coverage, freshness, riskCoverage, locations] = await Promise.all([
     loadSiteInfo(),
     Promise.all(sites.map((site) => loadSummary(site))),
     Promise.all(sites.map((site) => loadTrends(site))),
     loadCoverage(),
     loadFreshness(),
     loadRisk<Coverage>("/risk/coverage"),
+    loadLocations(),
   ]);
+
+  const siteForecasts = await Promise.all(
+    sites.map(async (site) => {
+      const location = locations.find(
+        (entry) => entry.name.toLowerCase().replaceAll(/[^a-z]/g, "") === site.toLowerCase().replaceAll(/[^a-z]/g, ""),
+      ) ?? locations.find((entry) => entry.level === "constituency");
+      return location ? await loadForecast(location.slug) : null;
+    }),
+  );
 
   const comparisons: SiteComparison[] = sites.map((site, index) => {
     const rows = summaries[index] ?? [];
@@ -64,21 +86,118 @@ export default async function InstitutionalPage() {
   const storedIndicators = coverage.filter((row) => row.result_count > 0).length;
   const withResults = coverage.filter((row) => row.result_count > 0);
   const distinctSites = new Set(infos.map((info) => info.latest_period_end)).size;
+  const forecastRows: ForecastRow[] = siteForecasts.flatMap((forecast, index) => {
+    if (!forecast) return [];
+    const rain24 = (forecast.hourly.variables["precipitation"]?.values ?? [])
+      .slice(0, 24)
+      .reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    const hourly72 = (forecast.hourly.variables["precipitation"]?.values ?? []).slice(0, 72);
+    const rain72 = hourly72.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    const rain7 = forecast.daily.days.reduce<number>((sum, day) => sum + Number(day.precipitation_sum ?? 0), 0);
+    return [{
+      site: sites[index] ?? forecast.location.name,
+      rain24,
+      rain72,
+      rain7,
+      peakHourly: hourly72.length ? Math.max(...hourly72.map((value) => value ?? 0)) : null,
+      state: forecast.freshness.state,
+      stateLabel: forecast.freshness.label,
+      validTo: forecast.run.valid_to,
+    }];
+  });
+  const wetSites = [...comparisons]
+    .filter((row) => row.anomaly?.value !== null && row.anomaly?.value !== undefined)
+    .sort((a, b) => (b.anomaly?.value ?? 0) - (a.anomaly?.value ?? 0));
+  const driest = wetSites.at(-1);
+  const wettest = wetSites[0];
+  const heaviestForecast = [...forecastRows].sort((a, b) => b.rain72 - a.rain72)[0];
+  const forecastRun = siteForecasts.find(Boolean)?.run;
+  const forecastCoverage = forecastRows.length;
 
   return (
     <div className="mx-auto max-w-[1180px]">
       <PageHeader
-        eyebrow="Institutional workspace"
-        title="Cross-site comparison and trend evidence"
-        intro="A comparison view for county officers and analysts: the same stored indicators across all monitoring points, with coverage and freshness attached. No restricted dataset is exposed here, because none is held and authentication is not yet configured."
-        badges={<><Badge tone="warn">Access control pending</Badge><Badge tone="muted">Public data only</Badge></>}
+        eyebrow="County decision support · Nyeri"
+        title="What a county briefing can and cannot conclude"
+        intro="A professional workspace for agriculture, water, environment, disaster-risk and planning officers: the same stored indicators across all monitoring points, the current short-range rainfall signal, coverage and freshness. It is public-data-only because role-based access has not been implemented."
+        badges={<><Badge tone="info">Decision support</Badge><Badge tone="warn">Access control pending</Badge><Badge tone="muted">Public data only</Badge></>}
       />
 
-      <section aria-label="Workspace status" className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Workspace status" className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-5">
         <Stat label="Monitoring points" value={String(sites.length)} note={`${riskCoverage?.latest_run?.summary?.distinct_series ?? 2} distinct daily series`} />
         <Stat label="Indicators with results" value={`${storedIndicators}`} note={`of ${coverage.length} registered`} />
         <Stat label="Latest period" value={infos[0]?.latest_period_end?.slice(0, 10) ?? "—"} note={`${distinctSites} distinct end date(s)`} />
         <Stat label="Alert gate" value={gate?.open ? "Open" : "Closed"} note={gate ? `${gate.data_age_days} days old · limit ${gate.stale_after_days}` : "Unavailable"} />
+        <Stat label="Forecast coverage" value={`${forecastCoverage}/${sites.length}`} note={forecastRun ? `Run issued ${formatDateTime(forecastRun.generated_at)}` : "No forecast stored"} />
+      </section>
+
+      <section className="mt-8 grid gap-5 lg:grid-cols-3">
+        <Panel title="Rainfall briefing" note="Latest stored monthly anomaly by monitoring point.">
+          <p className="text-[12.5px] leading-relaxed text-ink-soft">
+            {wettest ? `${wettest.site} has the largest positive monthly departure (${signed(wettest.anomaly?.value, 1, " mm")}).` : "No monthly anomaly is stored."}{" "}
+            {driest ? `${driest.site} has the largest negative departure (${signed(driest.anomaly?.value, 1, " mm")}).` : ""}
+          </p>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-faint">
+            An anomaly is not a drought class, a crop-loss estimate or a county-wide rainfall total.
+          </p>
+        </Panel>
+        <Panel title="Short-range rainfall signal" note="Three-day accumulated forecast, highest point first.">
+          <p className="text-[12.5px] leading-relaxed text-ink-soft">
+            {heaviestForecast
+              ? `${heaviestForecast.site}: ${formatNumber(heaviestForecast.rain72, 1)} mm in 72 hours, with a peak hourly value of ${heaviestForecast.peakHourly === null ? "—" : `${formatNumber(heaviestForecast.peakHourly, 1)} mm`}.`
+              : "No forecast accumulation is stored for the monitoring points."}
+          </p>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-faint">
+            This is rainfall monitoring only. It is not a flood forecast, a flood depth or an official warning.
+          </p>
+        </Panel>
+        <Panel title="Coverage limits for a decision" note="The gaps that should stop a stronger conclusion.">
+          <ul className="space-y-1.5 text-[12px] leading-relaxed text-ink-soft">
+            <li>· Six points resolve to two reanalysis grid cells.</li>
+            <li>· No crop area, population, exposure or vulnerability dataset.</li>
+            <li>· No vegetation, soil-moisture observation or river-gauge series.</li>
+            <li>· No flood model, official warning feed or seasonal forecast.</li>
+          </ul>
+        </Panel>
+      </section>
+
+      <section className="mt-5">
+        <Panel title="Heavy-rain monitoring across points" note="The same forecast run for each verified constituency centroid. Values are model grid cells, not ward measurements, and no rainfall threshold is converted into a flood class.">
+          {forecastRows.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] border-collapse text-left text-[12px]">
+                <thead>
+                  <tr className="border-b border-rule font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-faint">
+                    <th scope="col" className="px-2 py-2">Monitoring point</th>
+                    <th scope="col" className="px-2 py-2 text-right">Rain 24 h</th>
+                    <th scope="col" className="px-2 py-2 text-right">Rain 72 h</th>
+                    <th scope="col" className="px-2 py-2 text-right">Rain 7 d</th>
+                    <th scope="col" className="px-2 py-2 text-right">Peak hour</th>
+                    <th scope="col" className="px-2 py-2">Forecast state</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...forecastRows].sort((a, b) => b.rain72 - a.rain72).map((row) => (
+                    <tr key={row.site} className="border-b border-rule/60 last:border-0">
+                      <th scope="row" className="px-2 py-1.5 font-medium text-ink">{row.site}</th>
+                      <td className="px-2 py-1.5 text-right font-mono text-ink">{formatNumber(row.rain24, 1)} mm</td>
+                      <td className="px-2 py-1.5 text-right font-mono text-ink">{formatNumber(row.rain72, 1)} mm</td>
+                      <td className="px-2 py-1.5 text-right font-mono text-ink">{formatNumber(row.rain7, 1)} mm</td>
+                      <td className="px-2 py-1.5 text-right font-mono text-ink-soft">{row.peakHourly === null ? "—" : `${formatNumber(row.peakHourly, 1)} mm/h`}</td>
+                      <td className="px-2 py-1.5"><Badge tone={freshnessTone(row.state)}>{row.stateLabel}</Badge></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-[12.5px] leading-relaxed text-ink-soft">No forecast rows are stored. Historical indicators remain available below; no rainfall total is inferred.</p>
+          )}
+          <SourceLine>
+            {forecastRun ? `Open-Meteo model run ${forecastRun.label}; valid to ${formatDateTime(forecastRun.valid_to)}.` : "No live forecast run."}{" "}
+            Forecast coverage {forecastCoverage} of {sites.length} points. A 72-hour total is not a flood forecast.
+          </SourceLine>
+        </Panel>
       </section>
 
       <section className="mt-8 grid gap-5 lg:grid-cols-2">
@@ -195,7 +314,7 @@ export default async function InstitutionalPage() {
             </div>
             <div>
               <p className="font-medium text-ink">Not available</p>
-              <p className="mt-1">Population exposure, vulnerability, crop area, flood extent, live warnings and projections.</p>
+              <p className="mt-1">Population exposure, vulnerability, crop area, flood extent, live warnings, river levels, vegetation condition and seasonal projections.</p>
             </div>
             <div>
               <p className="font-medium text-ink">Use with</p>
@@ -203,10 +322,19 @@ export default async function InstitutionalPage() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Link href="/reports" className="btn btn-primary">Generate a brief</Link>
+            <Link href={`/reports/weekly-climate?site=${encodeURIComponent(sites[0] ?? "Kieni")}`} className="btn btn-primary">Weekly climate summary</Link>
+            <Link href={`/reports/agricultural-bulletin?site=${encodeURIComponent(sites[0] ?? "Kieni")}`} className="btn">Agricultural bulletin</Link>
+            <Link href={`/reports/heavy-rainfall?site=${encodeURIComponent(sites[0] ?? "Kieni")}`} className="btn">Heavy-rainfall report</Link>
+            <Link href="/crops" className="btn">Crop evidence</Link>
             <Link href="/risk" className="btn">Risk evidence</Link>
             <Link href="/predictions" className="btn">Model status</Link>
           </div>
+          <div className="mt-4 flex flex-wrap gap-4 border-t border-rule pt-3 text-[11.5px]">
+            <a className="text-brand underline underline-offset-2" href={`/api/export/series?indicator=rainfall_monthly_total&site=${encodeURIComponent(sites[0] ?? "Kieni")}&limit=120`}>Monthly rainfall CSV</a>
+            <a className="text-brand underline underline-offset-2" href={`/api/export/series?indicator=temperature_mean_monthly&site=${encodeURIComponent(sites[0] ?? "Kieni")}&limit=120`}>Monthly temperature CSV</a>
+            <a className="text-brand underline underline-offset-2" href="/api/export/areas?level=ward">Ward boundaries GeoJSON</a>
+          </div>
+          <SourceLine>Exports describe the selected monitoring point, not every ward. The CSV header carries site, indicator, unit and completeness metadata.</SourceLine>
         </Panel>
       </section>
     </div>

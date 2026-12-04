@@ -102,7 +102,7 @@ export default async function EnvironmentPage() {
           <div className="mt-4 flex flex-wrap gap-3">
             <Link href="/data" className="btn">Dataset register</Link>
             <Link href="/map" className="btn">Map layer status</Link>
-            <Link href="/reports" className="btn">Environmental report state</Link>
+            <Link href="/reports/environmental-monitoring" className="btn">Environmental monitoring report</Link>
           </div>
           <SourceLine>
             Registered indicator count: {analytics.indicatorsRegistered}. Vegetation and soil indicators are

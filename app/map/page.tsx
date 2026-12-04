@@ -4,6 +4,7 @@ import { NyeriMap } from "@/components/nyeri-map";
 import { Badge, PageHeader, Panel, SourceLine } from "@/components/ui/kit";
 import { formatNumber } from "@/lib/format";
 import { loadSubcounties } from "@/lib/geo-server";
+import { loadForecast, loadLocations } from "@/lib/live";
 import { geography, risk } from "@/lib/platform-status";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,13 @@ const LAYERS: LayerRow[] = [
     detail:
       "Eight records exist (Kieni East, Kieni West, Mathira East, Mathira West, Tetu, Mukurwe-ini, Nyeri Town, Othaya) with their ward memberships. Their boundaries are withheld: a union of the source's wards would overlap neighbouring constituencies, so no polygon is drawn.",
     source: "Nyeri administrative structure baseline 2026-12-03 · geometry withheld",
+  },
+  {
+    name: "Live forecast monitoring points",
+    status: "available",
+    detail:
+      "Six constituency centroids carry the current model forecast. Selecting a marker shows its temperature and 24-hour rainfall; the marker is a point, not a ward measurement.",
+    source: "Open-Meteo numerical forecast · provider grid cell",
   },
   {
     name: "Rainfall and temperature surfaces",
@@ -88,7 +96,31 @@ const statusTone: Record<LayerRow["status"], "ok" | "warn" | "muted" | "stop"> =
 };
 
 export default async function MapPage() {
-  const { items: subcounties, error: subcountyError } = await loadSubcounties();
+  const [{ items: subcounties, error: subcountyError }, locations] = await Promise.all([
+    loadSubcounties(),
+    loadLocations(),
+  ]);
+  const forecasts = await Promise.all(locations.map((location) => loadForecast(location.slug)));
+  const markers = locations.map((location, index) => {
+    const forecast = forecasts[index];
+    const temperature = forecast?.hourly.variables["temperature_2m"]?.values[0] ?? null;
+    const rain = forecast?.hourly.variables["precipitation"]?.values
+      .slice(0, 24)
+      .reduce<number>((sum, value) => sum + (value ?? 0), 0) ?? null;
+    return {
+      id: location.slug,
+      label: location.display_name ?? location.name,
+      detail: forecast
+        ? `${formatNumber(temperature)} °C at the next hourly step · ${formatNumber(rain)} mm rain in the next 24 h · ${
+            forecast.freshness.age_minutes === null
+              ? `retrieved ${forecast.freshness.latest_data_at ?? "at an unrecorded time"}`
+              : `retrieved ${formatNumber(forecast.freshness.age_minutes, 0)} min before build`
+          }`
+        : "No live forecast is stored for this monitoring point.",
+      latitude: location.latitude,
+      longitude: location.longitude,
+    };
+  });
 
   return (
     <div className="mx-auto max-w-[1240px]">
@@ -99,6 +131,7 @@ export default async function MapPage() {
         badges={
           <>
             <Badge tone="ok">Boundaries available</Badge>
+            <Badge tone="info">Forecast points available</Badge>
             <Badge tone="warn">No climate raster served</Badge>
           </>
         }
@@ -106,10 +139,10 @@ export default async function MapPage() {
 
       <div className="mt-6 grid gap-5 xl:grid-cols-[1.75fr_1fr]">
         <div className="card overflow-hidden">
-          <NyeriMap heightClass="h-[420px] w-full md:h-[600px]" />
+          <NyeriMap heightClass="h-[420px] w-full md:h-[600px]" markers={markers} />
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule px-4 py-2 font-mono text-[10px] text-ink-faint">
             <span>Storage EPSG:4326 · metric EPSG:32737 · MapLibre GL JS</span>
-            <span>No climate overlay is active</span>
+            <span>Six forecast points · no climate raster surface</span>
           </div>
         </div>
 
@@ -127,6 +160,22 @@ export default async function MapPage() {
                 </li>
               ))}
             </ul>
+          </Panel>
+
+          <Panel title="Time, export and selection" note="What this map supports, and what it deliberately does not.">
+            <p className="text-[12px] leading-relaxed text-ink-soft">
+              Use the map search to find a boundary, the layer checkboxes to show or hide levels, and the ward
+              fill slider to control opacity. Clicking a boundary or a forecast marker opens its details.
+              There is no time slider because no time-enabled climate layer is published; adding one over a
+              boundary-only map would imply a surface NCI does not hold.
+            </p>
+            <a
+              href="/api/export/areas?level=ward"
+              download
+              className="mt-3 inline-block font-mono text-[10.5px] uppercase tracking-[0.08em] text-brand underline underline-offset-2"
+            >
+              Export ward boundaries (GeoJSON)
+            </a>
           </Panel>
 
           <Panel title="Selecting an area" note="What a ward selection can and cannot return.">

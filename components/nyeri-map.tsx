@@ -1,6 +1,6 @@
 "use client";
 
-import { AdminBoundaryMap } from "@/components/map/admin-boundary-map";
+import { AdminBoundaryMap, type MapMarker } from "@/components/map/admin-boundary-map";
 
 /**
  * Nyeri composition of the reusable boundary map.
@@ -11,9 +11,11 @@ import { AdminBoundaryMap } from "@/components/map/admin-boundary-map";
 export function NyeriMap({
   heightClass,
   initialLevels,
+  markers,
 }: {
   heightClass?: string;
   initialLevels?: { constituency?: boolean; ward?: boolean };
+  markers?: MapMarker[];
 }) {
   return (
     <AdminBoundaryMap
@@ -23,6 +25,7 @@ export function NyeriMap({
       zoom={8.4}
       heightClass={heightClass}
       initialLevels={initialLevels}
+      markers={markers}
       ariaLabel="Interactive map of Nyeri County with county, constituency and ward boundaries loaded from the NCI geographic database."
     />
   );

@@ -147,7 +147,7 @@ The view unions the county row from `counties`, so the map can draw the county l
 
 `boundary_versions` holds one row per delivered edition with provider, licence, version label, source URL, acquisition date, SRID, geometry type, feature count, validation status and report. A partial unique index allows one current edition per country, coverage and level.
 
-Stage 16 inserted a derived sub-county edition, then deleted it after validation failed. The deletion is recorded in `NCI_BOUNDARY_PROVENANCE.md`, and the sub-county rows now carry `boundary_version_id = null` and `geometry_status = withheld`. Historical editions for county, constituency and ward are untouched.
+Stage 16 inserted a derived sub-county edition, then deleted it after validation failed. The deletion is recorded in `NCI_GEOGRAPHIC_DATA_PROVENANCE.md`, and the sub-county rows now carry `boundary_version_id = null` and `geometry_status = withheld`. Historical editions for county, constituency and ward are untouched.
 
 ---
 

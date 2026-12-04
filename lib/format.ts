@@ -78,6 +78,11 @@ export function siteDisplayName(value: string): string {
   return value === "Mukurweni" ? "Mukurwe-ini" : value;
 }
 
+export function seasonSortValue(periodLabel: string): number {
+  const [year, season] = periodLabel.split("-");
+  return Number(year) * 2 + (season === "OND" ? 1 : 0);
+}
+
 export function titleCase(value: string): string {
   return value
     .replaceAll("_", " ")

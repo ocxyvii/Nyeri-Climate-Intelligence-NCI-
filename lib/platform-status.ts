@@ -8,10 +8,10 @@
  */
 
 export const release = {
-  stage: "Stage 07",
-  label: "Climate intelligence dashboard",
-  version: "0.7.0",
-  date: "2026-11-29",
+  stage: "Stage 18",
+  label: "Localised climate services",
+  version: "0.8.0",
+  date: "2026-12-03",
 } as const;
 
 /**
@@ -233,7 +233,7 @@ export const capabilities: Capability[] = [
     domain: "Agriculture",
     dataBasis: "Seasonal rainfall, dry spells, temperature",
     readiness: "in-design",
-    note: "MAM and OND rainfall totals, percentile comparison and dry spells are computed per point. No crop calendar, crop distribution, soil moisture or vegetation condition is held, so no crop-specific or planting advice is issued.",
+    note: "MAM and OND totals, dry spells, farmer field guidance and modelled 0–10 cm forecast soil moisture are available per point. Sourced crop profiles exist, but no ward crop area, crop stage, soil test or local pest observation is held, so no crop-specific or planting advice is issued.",
   },
   {
     id: "dataset-centre",

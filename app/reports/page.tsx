@@ -7,30 +7,79 @@ export const dynamic = "force-dynamic";
 
 const REPORTS = [
   {
-    slug: "climate-overview",
-    title: "County climate overview",
-    detail: "Latest rainfall, temperature, anomaly and SPI for a selected monitoring point, with coverage and limits.",
-    includes: ["Key indicator table", "Rainfall chart", "Source register", "Limitations"],
+    slug: "daily-weather",
+    group: "core",
+    title: "Daily county weather summary",
+    detail: "Today's forecast conditions, rainfall chance and the next 24 hours for one monitoring point.",
+    includes: ["Today max/min", "Rain chance", "24-hour rainfall", "Model provenance"],
+  },
+  {
+    slug: "weekly-climate",
+    group: "core",
+    title: "Weekly climate summary",
+    detail: "Seven-day rainfall forecast and the latest stored monthly context, with the daily-observation gap stated.",
+    includes: ["Seven-day table", "Monthly context", "Completeness", "Limitations"],
   },
   {
     slug: "rainfall",
-    title: "Rainfall report",
+    group: "core",
+    title: "Monthly rainfall report",
     detail: "Monthly, seasonal and annual rainfall, anomaly and extreme-day statistics against the 1991–2020 baseline.",
     includes: ["60-month series", "Seasonal table", "Extremes", "Trend evidence"],
   },
   {
+    slug: "agricultural-bulletin",
+    group: "core",
+    title: "Agricultural climate bulletin",
+    detail: "Rainfall, dry-run and modelled soil-moisture guidance for a monitoring point, without crop-specific advice.",
+    includes: ["Field guidance", "Season record", "Evidence and limits", "No crop advice"],
+  },
+  {
     slug: "drought",
+    group: "core",
     title: "Drought monitoring report",
     detail: "SPI-3/6/12, persistence, classification and the explicit statement of what was not assessed.",
     includes: ["SPI series", "Persistence", "McKee classification", "Data gaps"],
   },
   {
+    slug: "heavy-rainfall",
+    group: "core",
+    title: "Heavy rainfall monitoring report",
+    detail: "Short-range accumulation and intensity, explicitly separated from flood forecasting.",
+    includes: ["24/72-hour totals", "Peak hour", "Seven-day table", "No flood forecast"],
+  },
+  {
+    slug: "seasonal-climate",
+    group: "core",
+    title: "Seasonal climate summary",
+    detail: "Stored MAM and OND totals and trend evidence, with the absence of a seasonal outlook stated.",
+    includes: ["12 seasons", "Mean", "Trend", "No outlook"],
+  },
+  {
+    slug: "environmental-monitoring",
+    group: "core",
+    title: "Environmental monitoring report",
+    detail: "Temperature anomaly, dataset state and the vegetation and soil-water indicators that are unavailable.",
+    includes: ["Temperature", "Dataset state", "Unavailable indices", "Data gaps"],
+  },
+  {
+    slug: "climate-overview",
+    group: "additional",
+    title: "County climate overview",
+    detail: "Latest rainfall, temperature, anomaly and SPI for a selected monitoring point, with coverage and limits.",
+    includes: ["Key indicator table", "Rainfall chart", "Source register", "Limitations"],
+  },
+  {
     slug: "data-quality",
+    group: "additional",
     title: "Data availability and quality report",
     detail: "Dataset acquisition state, indicator coverage, freshness and failed runs for the county record.",
     includes: ["Acquisition table", "Coverage by indicator", "Freshness", "Provenance"],
   },
 ] as const;
+
+const CORE_REPORTS = REPORTS.filter((report) => report.group === "core");
+const ADDITIONAL_REPORTS = REPORTS.filter((report) => report.group === "additional");
 
 export default function ReportsPage() {
   return (
@@ -43,7 +92,7 @@ export default function ReportsPage() {
       />
 
       <section className="mt-8 grid gap-5 md:grid-cols-2">
-        {REPORTS.map((report) => (
+        {CORE_REPORTS.map((report) => (
           <Panel key={report.slug} title={report.title} note={report.detail}>
             <ul className="flex flex-wrap gap-1.5">
               {report.includes.map((item) => (
@@ -60,6 +109,20 @@ export default function ReportsPage() {
             </Link>
           </Panel>
         ))}
+      </section>
+
+      <section className="mt-5">
+        <Panel title="Additional briefs" note="Longer views retained for analysts.">
+          <div className="grid gap-3 md:grid-cols-2">
+            {ADDITIONAL_REPORTS.map((report) => (
+              <div key={report.slug} className="border border-rule p-3">
+                <p className="text-[13px] font-medium text-ink">{report.title}</p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">{report.detail}</p>
+                <Link href={`/reports/${report.slug}`} className="mt-2 inline-block font-mono text-[10px] uppercase tracking-[0.08em] text-brand underline underline-offset-2">Open report</Link>
+              </div>
+            ))}
+          </div>
+        </Panel>
       </section>
 
       <section className="mt-5 grid gap-5 md:grid-cols-2">

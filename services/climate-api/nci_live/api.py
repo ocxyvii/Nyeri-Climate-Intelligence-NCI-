@@ -268,8 +268,8 @@ def forecast(
                 "slug": location,
                 "name": area["name"],
                 "level": area["level"],
-                "latitude": float(area["latitude"]),
-                "longitude": float(area["longitude"]),
+                "latitude": float(area["latitude"]) if area["latitude"] is not None else None,
+                "longitude": float(area["longitude"]) if area["longitude"] is not None else None,
             }
             if area
             else {"slug": location, "name": location, "level": None, "latitude": None, "longitude": None}

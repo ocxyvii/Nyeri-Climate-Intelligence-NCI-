@@ -10,7 +10,11 @@
 const DEFAULT_BASE = "http://127.0.0.1:8787";
 
 export function analyticsApiBase(): string | null {
-  const configured = process.env.NCI_CLIMATE_API_URL ?? DEFAULT_BASE;
+  // A production deployment must receive the service binding. Falling back to
+  // loopback there would turn a missing binding into an unexplained timeout.
+  const configured =
+    process.env.NCI_CLIMATE_API_URL ??
+    (process.env.NODE_ENV === "production" ? "" : DEFAULT_BASE);
   try {
     const url = new URL(configured);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LocationPicker } from "@/components/location-picker";
 import { Badge, PageHeader, Panel, SourceLine, Stat, Unavailable } from "@/components/ui/kit";
 import { loadComparison, loadForecastSummary } from "@/lib/forecast";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/format";
@@ -11,19 +12,36 @@ import {
   loadProviders,
   weatherCodeLabel,
 } from "@/lib/live";
+import { loadSites } from "@/lib/server-data";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-type Search = Promise<{ location?: string }>;
+type Search = Promise<{ location?: string; site?: string }>;
+
+const normalise = (value: string | null | undefined) =>
+  (value ?? "").toLowerCase().replaceAll(/[^a-z]/g, "");
 
 export default async function ForecastPage({ searchParams }: { searchParams: Search }) {
-  const { location: requested } = await searchParams;
+  const { location: requested, site: requestedSite } = await searchParams;
 
-  const [providers, locations] = await Promise.all([loadProviders(), loadLocations()]);
+  const [providers, locations, sites] = await Promise.all([loadProviders(), loadLocations(), loadSites()]);
   const defaultLocation =
     locations.find((entry) => entry.level === "constituency")?.slug ?? locations[0]?.slug ?? "nyeri-town";
-  const location = requested && locations.some((entry) => entry.slug === requested) ? requested : defaultLocation;
+  const siteLocation = requestedSite
+    ? locations.find(
+        (entry) =>
+          normalise(entry.name) === normalise(requestedSite) ||
+          normalise(entry.display_name) === normalise(requestedSite),
+      )
+    : undefined;
+  const location = requested && locations.some((entry) => entry.slug === requested)
+    ? requested
+    : siteLocation?.slug ?? defaultLocation;
+  const selectedSite =
+    sites.find((site) => normalise(site) === normalise(requestedSite)) ??
+    locations.find((entry) => entry.slug === location)?.name ??
+    sites[0] ?? "Kieni";
 
   const [forecast, precipitation, horizonSummary, modelComparison] = await Promise.all([
     loadForecast(location),
@@ -50,6 +68,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="mx-auto max-w-[1180px]">
+      <div className="flex flex-wrap items-start justify-between gap-4">
       <PageHeader
         eyebrow="Live data · Nyeri County"
         title="A numerical forecast, with its source and age attached"
@@ -70,6 +89,10 @@ export default async function ForecastPage({ searchParams }: { searchParams: Sea
           </>
         }
       />
+        <div className="no-print w-full sm:w-auto">
+          <LocationPicker sites={sites} value={selectedSite} />
+        </div>
+      </div>
 
       <nav aria-label="Forecast location" className="no-print mt-5 flex flex-wrap gap-2">
         {locations.map((entry) => (

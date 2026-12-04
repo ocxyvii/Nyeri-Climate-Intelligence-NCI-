@@ -10,7 +10,10 @@
 const DEFAULT_BASE = "http://127.0.0.1:8787";
 
 export function riskApiBase(): string | null {
-  const configured = process.env.NCI_CLIMATE_API_URL ?? DEFAULT_BASE;
+  // Production must use the Vercel service binding, never loopback.
+  const configured =
+    process.env.NCI_CLIMATE_API_URL ??
+    (process.env.NODE_ENV === "production" ? "" : DEFAULT_BASE);
   try {
     const url = new URL(configured);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;

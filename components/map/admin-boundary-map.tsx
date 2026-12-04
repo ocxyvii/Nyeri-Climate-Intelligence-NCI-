@@ -19,6 +19,14 @@ type MapStatus = "loading" | "ready" | "error";
 type Collections = Partial<Record<AdministrativeLevel, AdminAreaCollection>>;
 type SelectedArea = { properties: AdminAreaProperties; geometry: GeoJsonGeometry };
 
+export type MapMarker = {
+  id: string;
+  label: string;
+  detail?: string;
+  latitude: number;
+  longitude: number;
+};
+
 export type AdminBoundaryMapProps = {
   countyCode: string;
   levels: AdministrativeLevel[];
@@ -28,6 +36,7 @@ export type AdminBoundaryMapProps = {
   className?: string;
   heightClass?: string;
   initialLevels?: Partial<Record<AdministrativeLevel, boolean>>;
+  markers?: MapMarker[];
 };
 
 const LEVEL_TITLES: Record<AdministrativeLevel, string> = {
@@ -55,13 +64,19 @@ export function AdminBoundaryMap({
   className,
   heightClass = "h-[380px] w-full md:h-[480px]",
   initialLevels,
+  markers = [],
 }: AdminBoundaryMapProps) {
   const container = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [status, setStatus] = useState<MapStatus>("loading");
+  const [mapReady, setMapReady] = useState(false);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [collections, setCollections] = useState<Collections>({});
   const [selected, setSelected] = useState<SelectedArea | null>(null);
+  const [selectedMarker, setSelectedMarker] = useState<MapMarker | null>(null);
+  const [opacity, setOpacity] = useState<number>(administrativeStyle.ward.fillOpacity);
+  const [searchText, setSearchText] = useState("");
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [visible, setVisible] = useState<Record<AdministrativeLevel, boolean>>({
     county: true,
@@ -85,10 +100,20 @@ export function AdminBoundaryMap({
   const collectionsRef = useRef<Collections>({});
   collectionsRef.current = collections;
 
+  // Boundary sources are added on `style.load`, not on `load`: `load` waits for
+  // every basemap tile, so one slow tile server can otherwise prevent the
+  // administrative layers from ever being created.
+  const layersReadyRef = useRef(false);
+
   // Same race for layout: the map does not exist when this effect first runs,
   // so a level that starts hidden (initialLevels) must be applied on `load`.
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+
+  const markersRef = useRef(markers);
+  markersRef.current = markers;
+  const opacityRef = useRef(opacity);
+  opacityRef.current = opacity;
 
   const applyVisibility = useCallback((map: MapLibreMap) => {
     const mapping: Array<[AdministrativeLevel, string[]]> = [
@@ -117,40 +142,52 @@ export function AdminBoundaryMap({
   }, []);
 
   // -- data ---------------------------------------------------------------
+  // A hosted deployment can answer 503 while the API's database pool is still
+  // opening. Retrying here keeps a cold start from leaving the map empty; the
+  // basemap itself is independent and is created on mount below.
   useEffect(() => {
     const controller = new AbortController();
     setStatus("loading");
     setError(null);
 
     void (async () => {
-      try {
-        const loaded = await Promise.all(
-          levelList.map((level) => fetchAdminAreas(level, countyCode, controller.signal)),
-        );
-        if (controller.signal.aborted) return;
-        const next: Collections = {};
-        for (const collection of loaded) next[collection.meta.level] = collection;
-        setCollections(next);
-        setStatus("ready");
-      } catch (cause) {
-        if (controller.signal.aborted) return;
-        const apiError = cause instanceof GeoApiError ? cause : null;
-        setError({
-          code: apiError?.code ?? "unknown_error",
-          message:
-            apiError?.message ??
-            "The geographic data could not be loaded. No boundary is displayed rather than showing placeholder geography.",
-        });
-        setStatus("error");
+      const maxAttempts = 3;
+      for (let attemptIndex = 0; attemptIndex < maxAttempts; attemptIndex += 1) {
+        try {
+          const loaded = await Promise.all(
+            levelList.map((level) => fetchAdminAreas(level, countyCode, controller.signal)),
+          );
+          if (controller.signal.aborted) return;
+          const next: Collections = {};
+          for (const collection of loaded) next[collection.meta.level] = collection;
+          setCollections(next);
+          setStatus("ready");
+          return;
+        } catch (cause) {
+          if (controller.signal.aborted) return;
+          if (attemptIndex < maxAttempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 1500 * (attemptIndex + 1)));
+            if (controller.signal.aborted) return;
+            continue;
+          }
+          const apiError = cause instanceof GeoApiError ? cause : null;
+          setError({
+            code: apiError?.code ?? "unknown_error",
+            message:
+              apiError?.message ??
+              "The geographic data could not be loaded. No boundary is displayed rather than showing placeholder geography.",
+          });
+          setStatus("error");
+        }
       }
     })();
 
     return () => controller.abort();
   }, [countyCode, levelKey, levelList, attempt]);
 
-  // -- map initialisation (once per successful load) ----------------------
+  // -- map initialisation (independent of boundary availability) ----------
   useEffect(() => {
-    if (status !== "ready" || !container.current || mapRef.current) return;
+    if (!container.current || mapRef.current) return;
     let cancelled = false;
     let observer: ResizeObserver | undefined;
 
@@ -175,8 +212,31 @@ export function AdminBoundaryMap({
       map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
       map.addControl(new maplibregl.ScaleControl({ unit: "metric", maxWidth: 110 }), "bottom-left");
 
-      map.on("load", () => {
-        if (cancelled) return;
+      const setMarkerData = (map: MapLibreMap) => {
+        const source = map.getSource("monitoring-source") as GeoJSONSource | undefined;
+        if (!source) return;
+        source.setData({
+          type: "FeatureCollection",
+          features: markersRef.current
+            .filter((marker) => Number.isFinite(marker.latitude) && Number.isFinite(marker.longitude))
+            .map((marker) => ({
+              type: "Feature" as const,
+              properties: {
+                id: marker.id,
+                label: marker.label,
+                detail: marker.detail ?? "",
+                latitude: marker.latitude,
+                longitude: marker.longitude,
+              },
+              geometry: { type: "Point" as const, coordinates: [marker.longitude, marker.latitude] },
+            })),
+        } as unknown as GeoJSON.GeoJSON);
+      };
+
+      const addBoundaryLayers = () => {
+        if (cancelled || layersReadyRef.current) return;
+        layersReadyRef.current = true;
+        setMapReady(true);
         for (const level of view.current.levels) {
           map.addSource(`${level}-source`, { type: "geojson", data: EMPTY_COLLECTION });
           if (level === "ward") {
@@ -234,10 +294,49 @@ export function AdminBoundaryMap({
             "line-width": 2.6,
           },
         });
+
+        map.addSource("monitoring-source", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
+        map.addLayer({
+          id: "monitoring-points",
+          type: "circle",
+          source: "monitoring-source",
+          paint: {
+            "circle-radius": 6,
+            "circle-color": "#9a5a12",
+            "circle-stroke-color": "#fdfcf9",
+            "circle-stroke-width": 2,
+          },
+        });
+        map.on("click", "monitoring-points", (event: MapLayerMouseEvent) => {
+          const feature = event.features?.[0];
+          if (!feature) return;
+          const properties = feature.properties as { id?: string; label?: string; detail?: string; latitude?: number; longitude?: number };
+          if (!properties.id || properties.latitude === undefined || properties.longitude === undefined) return;
+          setSelectedMarker({
+            id: properties.id,
+            label: properties.label ?? "Monitoring point",
+            detail: properties.detail,
+            latitude: Number(properties.latitude),
+            longitude: Number(properties.longitude),
+          });
+        });
+        map.on("mouseenter", "monitoring-points", () => {
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "monitoring-points", () => {
+          map.getCanvas().style.cursor = "";
+        });
         // Data may already have arrived while the module was importing.
         applyCollections(map);
+        setMarkerData(map);
         // Layout may also have been set before the layers existed.
         applyVisibility(map);
+        if (map.getLayer("wards-fill")) {
+          map.setPaintProperty("wards-fill", "fill-opacity", opacityRef.current);
+        }
         map.triggerRepaint();
 
         for (const layer of ["wards-fill", "constituencies-line", "county-line"]) {
@@ -256,7 +355,12 @@ export function AdminBoundaryMap({
             map.getCanvas().style.cursor = "";
           });
         }
-      });
+      };
+
+      // `style.load` can fire before this handler is attached on a fast cache
+      // hit, so use the current style state as well.
+      if (map.isStyleLoaded()) addBoundaryLayers();
+      else map.once("style.load", addBoundaryLayers);
 
       observer = new ResizeObserver(() => map.resize());
       if (container.current) observer.observe(container.current);
@@ -269,14 +373,14 @@ export function AdminBoundaryMap({
       mapRef.current = null;
       map?.remove();
     };
-  }, [status, attempt]);
+  }, []);
 
   // -- push data into the sources ----------------------------------------
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (map.loaded()) applyCollections(map);
-    else map.once("load", () => applyCollections(map));
+    if (layersReadyRef.current) applyCollections(map);
+    else map.once("style.load", () => applyCollections(map));
   }, [collections, applyCollections]);
 
   // -- selection highlight ------------------------------------------------
@@ -301,8 +405,8 @@ export function AdminBoundaryMap({
           : (EMPTY_COLLECTION as unknown as GeoJSON.GeoJSON),
       );
     };
-    if (map.loaded()) apply();
-    else map.once("load", apply);
+    if (layersReadyRef.current) apply();
+    else map.once("style.load", apply);
   }, [selected]);
 
   // -- layer visibility ---------------------------------------------------
@@ -311,11 +415,39 @@ export function AdminBoundaryMap({
     if (map) applyVisibility(map);
   }, [visible, applyVisibility]);
 
+  // -- opacity ------------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.getLayer("wards-fill")) return;
+    map.setPaintProperty("wards-fill", "fill-opacity", opacity);
+  }, [opacity]);
+
+  // -- monitoring points --------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const source = map.getSource("monitoring-source") as GeoJSONSource | undefined;
+    if (!source) return;
+    source.setData({
+      type: "FeatureCollection",
+      features: markers
+        .filter((marker) => Number.isFinite(marker.latitude) && Number.isFinite(marker.longitude))
+        .map((marker) => ({
+          type: "Feature" as const,
+          properties: {
+            id: marker.id,
+            label: marker.label,
+            detail: marker.detail ?? "",
+            latitude: marker.latitude,
+            longitude: marker.longitude,
+          },
+          geometry: { type: "Point" as const, coordinates: [marker.longitude, marker.latitude] },
+        })),
+    } as unknown as GeoJSON.GeoJSON);
+  }, [markers]);
+
   const retry = useCallback(() => {
-    mapRef.current?.remove();
-    mapRef.current = null;
     setSelected(null);
-    setCollections({});
     setAttempt((value) => value + 1);
   }, []);
 
@@ -323,44 +455,112 @@ export function AdminBoundaryMap({
     setVisible((current) => ({ ...current, [level]: !current[level] }));
   }, []);
 
+  const searchBoundary = useCallback(
+    (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const text = searchText.trim().toLowerCase();
+      if (text.length < 2) {
+        setSearchError("Enter at least two characters of a boundary name.");
+        return;
+      }
+      const match = Object.values(collections)
+        .flatMap((collection) => collection?.features ?? [])
+        .find((feature) =>
+          [feature.properties.name, feature.properties.display_name, feature.properties.official_name]
+            .filter(Boolean)
+            .some((name) => String(name).toLowerCase().includes(text)),
+        );
+      if (!match) {
+        setSearchError(`No loaded boundary matches “${searchText.trim()}”. Try a ward, constituency or county name.`);
+        return;
+      }
+      setSearchError(null);
+      setSelectedMarker(null);
+      setSelected({ properties: match.properties, geometry: match.geometry });
+      const source = collections[match.properties.level];
+      const bounds = source ? boundsOf({ ...source, features: [match] }) : null;
+      const map = mapRef.current;
+      if (map && bounds) map.fitBounds(bounds, { padding: 60, maxZoom: 13, duration: 700 });
+    },
+    [collections, searchText],
+  );
+
   return (
     <div className={className}>
       <div className="relative">
         <div ref={container} role="application" aria-label={ariaLabel} className={heightClass} />
 
-        {status === "loading" && (
+        {!mapReady && (
           <div
-            className="absolute inset-0 flex items-center justify-center bg-paper-raised/90"
+            className="absolute inset-0 flex items-center justify-center bg-paper-raised/70"
             role="status"
             aria-live="polite"
           >
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-ink-soft">
+              Loading map…
+            </p>
+          </div>
+        )}
+
+        {mapReady && status === "loading" && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 bg-paper-raised/90 px-3 py-1.5">
+            <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-soft">
               Loading validated boundaries…
             </p>
           </div>
         )}
 
         {status === "error" && (
-          <div className="absolute inset-0 flex items-center justify-center bg-paper-raised/95 p-6" role="alert">
-            <div className="max-w-sm text-center">
-              <p className="data-label">Boundaries unavailable</p>
-              <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{error?.message}</p>
-              <p className="mt-2 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink-faint">
-                {error?.code}
-              </p>
-              <button
-                type="button"
-                onClick={retry}
-                className="mt-4 border border-rule-strong px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.1em] text-ink hover:bg-wash"
-              >
-                Retry
-              </button>
-            </div>
+          <div
+            className="absolute inset-x-0 top-0 flex flex-wrap items-center gap-x-3 gap-y-1 bg-paper-raised/95 px-3 py-2"
+            role="alert"
+          >
+            <p className="text-[11.5px] leading-snug text-ink-soft">
+              <span className="font-medium text-ink">Boundaries unavailable.</span> {error?.message}
+            </p>
+            <button
+              type="button"
+              onClick={retry}
+              className="border border-rule-strong px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-ink hover:bg-wash"
+            >
+              Retry
+            </button>
           </div>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule px-4 py-2.5">
+      <div className="space-y-2 border-t border-rule px-4 py-2.5">
+        <div className="flex flex-wrap items-end gap-3">
+          <form onSubmit={searchBoundary} className="flex min-w-[220px] flex-1 items-end gap-2">
+            <label className="min-w-0 flex-1">
+              <span className="data-label block">Find a boundary</span>
+              <input
+                type="search"
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+                placeholder="Ward, constituency or county"
+                className="field mt-1 w-full"
+              />
+            </label>
+            <button type="submit" className="btn">Find</button>
+          </form>
+          <label className="flex items-center gap-2 text-[10.5px] text-ink-soft">
+            <span className="font-mono uppercase tracking-[0.08em] text-ink-faint">Ward fill</span>
+            <input
+              type="range"
+              min={0}
+              max={0.8}
+              step={0.05}
+              value={opacity}
+              onChange={(event) => setOpacity(Number(event.target.value))}
+              aria-label="Ward fill opacity"
+              className="w-24 accent-[var(--brand)]"
+            />
+            <span className="w-8 font-mono text-[10px] text-ink-faint">{Math.round(opacity * 100)}%</span>
+          </label>
+        </div>
+        {searchError ? <p className="text-[11px] text-warning" role="status">{searchError}</p> : null}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <div className="flex flex-wrap gap-x-4 gap-y-1" role="group" aria-label="Administrative layers">
           {levelList.map((level) => (
             <label
@@ -379,7 +579,10 @@ export function AdminBoundaryMap({
             </label>
           ))}
         </div>
-        <span className="ml-auto font-mono text-[10px] text-ink-faint">EPSG:4326 · MapLibre GL JS</span>
+        <span className="ml-auto font-mono text-[10px] text-ink-faint">
+          EPSG:4326 · {markers.length} monitoring point(s) · MapLibre GL JS
+        </span>
+        </div>
       </div>
 
       {selected && (
@@ -428,6 +631,30 @@ export function AdminBoundaryMap({
           </p>
         </div>
       )}
+
+      {selectedMarker ? (
+        <div className="border-t border-rule bg-wash/40 px-4 py-3" aria-live="polite">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-[13.5px] font-medium text-ink">{selectedMarker.label}</p>
+              <p className="mt-0.5 font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink-faint">
+                Forecast monitoring point · {selectedMarker.latitude.toFixed(3)}, {selectedMarker.longitude.toFixed(3)}
+              </p>
+              {selectedMarker.detail ? <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">{selectedMarker.detail}</p> : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedMarker(null)}
+              className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-faint underline-offset-2 hover:underline"
+            >
+              Clear
+            </button>
+          </div>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-ink-faint">
+            A marker is a model forecast at a constituency centroid. It is not a ward boundary measurement and not a station observation.
+          </p>
+        </div>
+      ) : null}
 
       <details className="border-t border-rule px-4 py-2.5">
         <summary className="cursor-pointer font-mono text-[10.5px] uppercase tracking-[0.08em] text-ink-soft">

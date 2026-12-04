@@ -1,0 +1,8 @@
+# Never upload local Python environments, caches or generated build output.
+services/climate-api/.venv/
+services/climate-api/data/
+**/__pycache__/
+**/.pytest_cache/
+**/*.egg-info/
+.next/
+.next-dev/

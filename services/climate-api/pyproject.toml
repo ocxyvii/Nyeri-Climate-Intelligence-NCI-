@@ -16,6 +16,12 @@ dependencies = [
   "psycopg[binary,pool]>=3.2",
   # The live data worker fetches provider APIs over HTTPS.
   "httpx>=0.27",
+  # Imported by the API at startup (geometry/CRS helpers and risk training
+  # modules). Vercel installs [project].dependencies from pyproject.toml, so
+  # these cannot live only in the optional extras.
+  "numpy>=1.26",
+  "shapely>=2.0",
+  "pyproj>=3.6",
 ]
 
 [project.scripts]
@@ -61,6 +67,9 @@ dev = [
   "httpx>=0.27",
   "ruff>=0.6",
 ]
+
+[tool.vercel]
+entrypoint = "app.main:app"
 
 [tool.setuptools.packages.find]
 include = ["app*", "nci_db*", "nci_governance*", "nci_ingest*", "nci_geo*", "nci_process*", "nci_analytics*", "nci_risk*", "nci_live*", "nci_insights*", "nci_forecast*", "nci_admin*", "nci_verify*"]

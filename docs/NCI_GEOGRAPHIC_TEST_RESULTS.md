@@ -1,4 +1,4 @@
-# NCI Geographic API Tests
+# NCI Geographic Test Results
 
 **Stage:** 16
 **Date:** 2026-12-03
@@ -12,11 +12,11 @@
 
 | Suite | Command | Result |
 |---|---|---|
-| Geography API, schema and boundaries | `.venv/bin/python -m pytest tests/test_geo_api.py tests/test_geo_schema.py tests/test_geo_boundaries.py -q` | 44 passed in 11.7 s, exit 0 |
+| Geography API, schema and boundaries | `.venv/bin/python -m pytest tests/test_geo_*.py -q` | 69 passed in 12.7 s, exit 0 |
 | TypeScript | `bun run typecheck` | exit 0 |
 | Production build | `bun run build` | exit 0, 37.7 s compile |
 
-The pytest suites include the point-lookup contract with a stubbed service, validation of the administrative schema, and boundary ingestion rules. The Python fix described in §5 did not change those interfaces and the suites were re-run after it: 44 passed.
+The pytest suites include the point-lookup contract with a stubbed service, validation of the administrative schema, and boundary ingestion rules. All six geography test modules were re-run after the Stage 16 migrations and the `/geo/point` fix: 69 passed.
 
 The suite includes `test_point_lookup_serialises_uuid_identifiers`, which feeds `UUID` objects from the service into `/geo/point` and asserts a 200 with string identifiers. It was confirmed to fail against the pre-fix code and pass with the fix, so the 503 regression is covered.
 
@@ -88,6 +88,50 @@ That is the intended behaviour while sub-county polygons are withheld. A mislead
 
 The home page resolves the default monitoring point to Kieni and labels its level. The forecast page uses the corrected display name rather than the stored technical slug.
 
+### 3.1 Interactive map, production build
+
+Run against the production Next.js build with `NCI_CLIMATE_API_URL` pointing at the FastAPI service, then inspected in Chromium:
+
+| Check | Result |
+|---|---|
+| Boundary request | `/api/geo/areas` returned 1 county, 6 constituencies and 30 wards with geometry |
+| Map style | only the OSM raster source is present before `style.load`; the boundary sources and five layers are added on `style.load` |
+| Basemap | OpenStreetMap tiles requested and rendered |
+| Layers | `county-line`, `constituencies-line`, `wards-fill`, `wards-line`, `selected-line` present |
+| Selection | clicking the map returned ward `Mweiga`, area, parent-overlap share and source id |
+| Degraded API | with no service URL, the basemap still rendered, the panel reported boundaries unavailable, and Retry was offered |
+
+Two defects were found and fixed in this check:
+
+1. The map was created only after all boundary requests succeeded. A hosted cold-start `503` left a permanently blank panel. The basemap now initialises independently of the data.
+2. Boundary sources/layers were added inside MapLibre's `load` event, which waits for every basemap tile. One slow tile prevented all administrative layers from ever being created. They are now added on `style.load`.
+
+Boundary requests now retry three times with backoff before reporting an error. The basemap is never withheld because the API is unavailable.
+
+### 3.2 Vercel Services configuration
+
+`vercel.json` declares one project with two services:
+
+| Service | Root | Resolved builder | Result |
+|---|---|---|---|
+| `web` | `.` | `@vercel/next` from `package.json` | accepted |
+| `climate-api` | `services/climate-api` | `@vercel/python` from `services/climate-api/app/main.py` | accepted |
+
+The configuration was resolved with the published Vercel resolver used by the CLI (`@vercel/fs-detectors`, `resolveAllConfiguredServicesV2`) against this repository: **0 errors**. The web service's binding resolves to `NCI_CLIMATE_API_URL` targeting `climate-api`.
+
+Independent build checks:
+
+| Check | Result |
+|---|---|
+| `bun run typecheck` | exit 0 |
+| `bun run build` | exit 0 |
+| Clean Python environment with only `[project].dependencies` installed | `import app.main` succeeded; 157 MB installed |
+| Python modules imported at startup | `numpy`, `shapely`, `pyproj`; **not** `rasterio` |
+
+Vercel selects `pyproject.toml`, not `requirements.txt`. The earlier `requirements.txt` was therefore ignored and has been removed. `numpy`, `shapely` and `pyproj` are now core dependencies because `app.main` imports them; `rasterio` remains an optional worker dependency, keeping the function bundle below the limit.
+
+**Not executed:** `npx vercel@latest build` requires an authenticated, linked Vercel project. In this workspace it stopped at `login_required` before reading the configuration, so the actual hosted build and serving of the two services remain unverified. The resolver, Next build and Python import checks above are the executed evidence.
+
 ---
 
 ## 4. Checks that failed during the stage and how they were resolved
@@ -114,16 +158,16 @@ for key in ("admin_area_id", "county_id", "parent_id"):
 return PointLookupResponse(**payload)
 ```
 
-Retested after the fix: `Ruring'u` returned HTTP 200 with string identifiers. The pytest suite still passes (44 tests, including the new UUID regression test).
+Retested after the fix: `Ruring'u` returned HTTP 200 with string identifiers. The geography suites still pass (69 tests, including the new UUID regression test).
 
 ---
 
 ## 5. Not tested
 
-- No browser click-through, keyboard navigation or responsive layout review. Pages were checked by fetching server HTML and matching real values.
 - No signed-in administrator session. `/admin/*` was not exercised.
 - No load, concurrency or performance test. The pooler latency above is the only performance observation and is reported as an environment limitation.
-- Sub-county map rendering was not tested because no sub-county geometry is published.
+- Sub-county map rendering was not tested because no sub-county geometry is published; the eight records are listed in the register and map table instead.
+- The Vercel Services deployment itself was not executed from this machine. The local production build and the service URL binding path were tested; the hosted build and binding still require a Vercel deployment check.
 
 ---
 
@@ -137,7 +181,7 @@ NCI_DB_TIMEOUT=30 NCI_DB_POOL_MIN=0 \
   .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8787
 
 # checks
-.venv/bin/python -m pytest tests/test_geo_api.py tests/test_geo_schema.py tests/test_geo_boundaries.py -q
+.venv/bin/python -m pytest tests/test_geo_*.py -q
 curl -s "http://127.0.0.1:8787/geo/subcounties"
 curl -s "http://127.0.0.1:8787/geo/search?q=Iria"
 curl -s "http://127.0.0.1:8787/geo/point?lon=36.9667&lat=-0.4188"

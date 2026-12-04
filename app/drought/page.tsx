@@ -1,5 +1,5 @@
 import { ChartTable, LineChart } from "@/components/charts/charts";
-import { SitePicker } from "@/components/site-picker";
+import { LocationPicker } from "@/components/location-picker";
 import { InsightStrip } from "@/components/insight-feed";
 import { Badge, PageHeader, Panel, SourceLine, Stat, Unavailable } from "@/components/ui/kit";
 import { formatNumber, signed } from "@/lib/format";
@@ -46,8 +46,8 @@ export default async function DroughtPage({ searchParams }: { searchParams: Sear
           intro="SPI measures a precipitation deficit against the same calendar month in 1991–2020. It is not an impact assessment: NCI does not declare agricultural or hydrological drought, and no drought warning is issued from a stale record."
           badges={<><Badge tone="warn">Experimental indicator</Badge><Badge tone="muted">Meteorological only</Badge></>}
         />
-        <div className="no-print">
-          <SitePicker sites={sites} value={site} />
+        <div className="no-print w-full sm:w-auto">
+          <LocationPicker sites={sites} value={site} />
         </div>
       </div>
 

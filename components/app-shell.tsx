@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { navigation } from "@/lib/navigation";
+import { navigation, secondaryNavigation } from "@/lib/navigation";
+import { NairobiClock } from "@/components/nairobi-clock";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 function isActive(pathname: string, href: string): boolean {
@@ -23,6 +24,8 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setOpen(false);
@@ -35,6 +38,28 @@ export function AppShell({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    closeOnDesktop();
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const first = dialogRef.current?.querySelector<HTMLElement>("a, button");
+    first?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      menuButton.current?.focus();
+    };
+  }, [open]);
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -95,13 +120,13 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[236px_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[252px_1fr]">
       <aside className="no-print hidden h-dvh border-r border-on-brand/10 bg-deep lg:sticky lg:top-0 lg:block">
         {sidebar}
       </aside>
 
       {open ? (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+        <div ref={dialogRef} id="mobile-navigation" className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button
             type="button"
             aria-label="Close navigation overlay"
@@ -116,6 +141,7 @@ export function AppShell({
         <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-rule bg-paper/95 px-4 py-2.5 backdrop-blur-sm md:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <button
+              ref={menuButton}
               type="button"
               className="btn lg:hidden"
               aria-expanded={open}
@@ -125,9 +151,13 @@ export function AppShell({
               <span aria-hidden>☰</span>
               <span className="sr-only">Open navigation</span>
             </button>
-            <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-ink-faint">
-              Nyeri County · Kenya · Africa/Nairobi
-            </p>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <p className="truncate font-mono text-[10px] uppercase tracking-[0.12em] text-ink-faint">
+                Nyeri County · Kenya
+              </p>
+              <span aria-hidden className="hidden text-ink-faint sm:inline">·</span>
+              <NairobiClock />
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1.5 border border-rule px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-soft sm:inline-flex">
@@ -143,6 +173,16 @@ export function AppShell({
         </main>
 
         <footer className="no-print border-t border-rule px-4 py-5 text-[11.5px] leading-relaxed text-ink-faint md:px-7">
+          <nav aria-label="More workspaces" className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 border-b border-rule pb-3">
+            {secondaryNavigation.map((item) => (
+              <Link key={item.href} href={item.href} className="text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+                {item.label}
+              </Link>
+            ))}
+            <Link href="/admin" className="text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+              Administration
+            </Link>
+          </nav>
           <p>
             NCI is developed by OmniTrust Africa. It is not an official Kenya Meteorological Department
             product and is not endorsed by the County Government of Nyeri. It does not issue official

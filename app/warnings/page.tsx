@@ -52,8 +52,46 @@ export default async function WarningsPage() {
         <Stat label="Verified outcomes" value="0" note="No alert has been issued or verified" />
       </section>
 
-      <section className="mt-8 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-        <Panel title="Active warnings" note="Official and NCI-generated information are never merged.">
+      <section className="mt-8">
+        <Panel title="Prepare before severe weather" note="General precautions, not a warning. NCI does not know your local safe route, nearest health facility or official evacuation instruction.">
+          <div className="grid gap-4 text-[12px] leading-relaxed text-ink-soft md:grid-cols-3">
+            <div className="border-t-2 border-rule-strong pt-2">
+              <p className="font-medium text-ink">Before rain or strong wind</p>
+              <ul className="mt-1.5 space-y-1">
+                <li>· Check the forecast for your area and note the valid period.</li>
+                <li>· Clear drains and secure loose roofing, tanks and feed stores where it is safe to do so.</li>
+                <li>· Move livestock and stored seed or fertilizer away from low-lying ground.</li>
+                <li>· Charge a phone and keep drinking water and essential medicines ready.</li>
+                <li>· Agree how you will check on neighbours who may need help.</li>
+              </ul>
+            </div>
+            <div className="border-t-2 border-rule-strong pt-2">
+              <p className="font-medium text-ink">During heavy rain</p>
+              <ul className="mt-1.5 space-y-1">
+                <li>· Move to higher ground if water starts rising; do not wait for a warning.</li>
+                <li>· Do not walk, cycle or drive through moving water or a flooded road.</li>
+                <li>· Keep away from rivers, streams, culverts and steep valley floors.</li>
+                <li>· Follow instructions from the county, police, Red Cross or other responding authority.</li>
+              </ul>
+            </div>
+            <div className="border-t-2 border-rule-strong pt-2">
+              <p className="font-medium text-ink">After the event</p>
+              <ul className="mt-1.5 space-y-1">
+                <li>· Treat flood water as contaminated; wash hands and protect drinking-water sources.</li>
+                <li>· Check buildings, trees and power lines from a safe distance.</li>
+                <li>· Record damage and report it through official county channels.</li>
+                <li>· Do not enter a damaged building until it is declared safe.</li>
+              </ul>
+            </div>
+          </div>
+          <SourceLine>
+            General preparedness guidance only. For official warnings and evacuation instructions, follow KMD and the mandated county or national disaster authorities. Find your area in the <Link href="/search" className="text-brand underline underline-offset-2">place search</Link> or read the <Link href="/forecast" className="text-brand underline underline-offset-2">short-range forecast</Link>.
+          </SourceLine>
+        </Panel>
+      </section>
++
++      <section className="mt-5 grid gap-5 lg:grid-cols-[1.25fr_1fr]">
++        <Panel title="Active warnings" note="Official and NCI-generated information are never merged.">
           <div className="space-y-4">
             <div className="border border-rule px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -126,6 +164,18 @@ export default async function WarningsPage() {
                 <dd className="mt-0.5 text-ink-soft">Reserved for an authorised institution and not producible by the rule engine.</dd>
               </div>
             </dl>
+          </Panel>
+
+          <Panel title="Experimental signals are not warnings" note="Model output and research signals never enter the public warning list.">
+            <p className="text-[12px] leading-relaxed text-ink-soft">
+              Predictive model output, SPI classes and detected historical events are analysis. They are not
+              reviewed alerts, do not carry warning status and are never labelled as official. Experimental
+              material is kept on the predictive and risk workspaces with its evaluation limits attached.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href="/predictions" className="btn">Predictive intelligence</Link>
+              <Link href="/risk" className="btn">Risk evidence</Link>
+            </div>
           </Panel>
 
           <Panel title="Review and approval" note="No browser control exists for issuance.">

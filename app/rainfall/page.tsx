@@ -1,10 +1,12 @@
 import Link from "next/link";
 
 import { BarChart, ChartTable, LineChart } from "@/components/charts/charts";
-import { SitePicker } from "@/components/site-picker";
+import { LocationPicker } from "@/components/location-picker";
 import { InsightStrip } from "@/components/insight-feed";
 import { Badge, PageHeader, Panel, SourceLine, Stat, Unavailable } from "@/components/ui/kit";
-import { formatNumber, percent, signed, unitLabel } from "@/lib/format";
+import { formatDate, formatDayName, formatNumber, percent, seasonSortValue, signed, unitLabel } from "@/lib/format";
+import { locationSlug } from "@/lib/geo-server";
+import { loadObservations } from "@/lib/live";
 import {
   loadSeries,
   loadSites,
@@ -34,13 +36,14 @@ export default async function RainfallPage({ searchParams }: { searchParams: Sea
   const site = requested && sites.includes(requested) ? requested : (sites[0] ?? "Kieni");
   const span = SPANS.some((option) => option.value === requestedSpan) ? Number(requestedSpan) : 60;
 
-  const [summary, monthly, annual, seasonal, anomalySeries, trends] = await Promise.all([
+  const [summary, monthly, annual, seasonal, anomalySeries, trends, recentDaily] = await Promise.all([
     loadSummaryByName(site),
     loadSeries("rainfall_monthly_total", site, span),
     loadSeries("rainfall_annual_total", site, 20),
-    loadSeries("rainfall_seasonal_total", site, 12),
+    loadSeries("rainfall_seasonal_total", site, 200),
     loadSeries("rainfall_anomaly", site, 36),
     loadTrends(site),
+    loadObservations("PRECTOTCORR", locationSlug(site), 14),
   ]);
 
   const rainfall = summary.get("rainfall_monthly_total");
@@ -58,11 +61,36 @@ export default async function RainfallPage({ searchParams }: { searchParams: Sea
     standardised_anomaly?: number;
   };
   const rainfallTrend = trends.find((row) => row.indicator_id === "rainfall_trend");
+  const latestYear = monthly?.items[0]?.period_label.slice(0, 4) ?? null;
+  const ytdRows = latestYear ? monthly?.items.filter((item) => item.period_label.startsWith(latestYear)) ?? [] : [];
+  const ytdTotal = ytdRows.reduce((sum, item) => sum + (item.value ?? 0), 0);
+  const recentRows = recentDaily?.items.slice(0, 14) ?? [];
+  const lastSeven = recentRows.slice(0, 7);
+  const sevenDayTotal = lastSeven.reduce((sum, item) => sum + item.value, 0);
+
+  const allSummaries = await Promise.all(sites.map((name) => loadSummaryByName(name)));
+  const comparison = sites.map((name, index) => {
+    const map = allSummaries[index];
+    if (!map) return { site: name, period: "—", rainfall: null, departure: null, category: "unavailable" };
+    const month = map.get("rainfall_monthly_total");
+    const anomalyRow = map.get("rainfall_anomaly");
+    const detail = (anomalyRow?.detail ?? {}) as { percent_departure?: number; category?: string };
+    return {
+      site: name,
+      period: month?.period_label ?? "—",
+      rainfall: month?.value ?? null,
+      departure: detail.percent_departure ?? null,
+      category: detail.category ?? "unclassified",
+    };
+  });
 
   const monthlyPoints = monthly ? [...monthly.items].reverse().map((item) => ({ label: item.period_label, value: item.value })) : [];
   const annualPoints = annual ? [...annual.items].reverse().map((item) => ({ label: item.period_label, value: item.value })) : [];
   const seasonalPoints = seasonal
-    ? [...seasonal.items].reverse().map((item) => ({ label: seasonLabel(item.period_label), value: item.value }))
+    ? [...seasonal.items]
+        .sort((a, b) => seasonSortValue(a.period_label) - seasonSortValue(b.period_label))
+        .slice(-12)
+        .map((item) => ({ label: seasonLabel(item.period_label), value: item.value }))
     : [];
   const anomalyPoints = anomalySeries
     ? [...anomalySeries.items].reverse().map((item) => ({ label: item.period_label, value: item.value }))
@@ -77,8 +105,8 @@ export default async function RainfallPage({ searchParams }: { searchParams: Sea
           intro="Monthly, seasonal and annual totals, anomalies and extreme-day statistics computed from validated daily rainfall. All values come from a NASA POWER point extraction of a MERRA-2 grid cell, not from a gauge in a ward."
           badges={<><Badge tone="info">Reanalysis</Badge><Badge tone="muted">Baseline 1991–2020</Badge></>}
         />
-        <div className="no-print">
-          <SitePicker sites={sites} value={site} />
+        <div className="no-print w-full sm:w-auto">
+          <LocationPicker sites={sites} value={site} />
         </div>
       </div>
 
@@ -101,8 +129,54 @@ export default async function RainfallPage({ searchParams }: { searchParams: Sea
               note={`${anomalyDetail.category ?? "unclassified"} · baseline ${formatNumber(anomalyDetail.baseline_mean)} mm`}
             />
             <Stat label={`Annual ${annualRow?.period_label ?? ""}`} value={formatNumber(annualRow?.value)} unit="mm" note={`${percent(annualRow?.completeness_pct)} complete`} tone="water" />
+            <Stat
+              label={`Year to date · ${latestYear ?? "no year"}`}
+              value={ytdRows.length > 0 ? formatNumber(ytdTotal) : "—"}
+              unit="mm"
+              note={
+                ytdRows.length === 12
+                  ? "12 of 12 months stored; complete calendar year"
+                  : ytdRows.length > 0
+                    ? `${ytdRows.length} of 12 months stored; incomplete`
+                    : "No monthly value stored for the latest year"
+              }
+              tone="water"
+            />
             <Stat label="Wet days" value={formatNumber(wetDays?.value, 0)} unit="days" note="Daily total ≥ 1.0 mm" />
             <Stat label="Max consecutive dry days" value={formatNumber(dry?.value, 0)} unit="days" note={`${annualRow?.period_label ?? ""} · < 1.0 mm/day`} />
+          </section>
+
+          <section className="mt-5">
+            <Panel
+              title="Constituency comparison"
+              note="The latest stored month and anomaly at each monitoring point. The six points resolve to two MERRA-2 grid cells, so neighbouring rows are not independent observations."
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] border-collapse text-left text-[12px]">
+                  <thead>
+                    <tr className="border-b border-rule font-mono text-[9.5px] uppercase tracking-[0.07em] text-ink-faint">
+                      <th scope="col" className="px-2 py-2">Monitoring point</th>
+                      <th scope="col" className="px-2 py-2">Latest month</th>
+                      <th scope="col" className="px-2 py-2 text-right">Rainfall</th>
+                      <th scope="col" className="px-2 py-2 text-right">Departure</th>
+                      <th scope="col" className="px-2 py-2">Class</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparison.map((row) => (
+                      <tr key={row.site} className="border-b border-rule/60 last:border-0">
+                        <th scope="row" className="px-2 py-1.5 font-medium text-ink">{row.site}</th>
+                        <td className="px-2 py-1.5 font-mono text-ink-soft">{row.period}</td>
+                        <td className="px-2 py-1.5 text-right font-mono text-ink">{formatNumber(row.rainfall)} mm</td>
+                        <td className="px-2 py-1.5 text-right font-mono text-ink-soft">{signed(row.departure, 1, "%")}</td>
+                        <td className="px-2 py-1.5 text-ink-soft">{row.category}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <SourceLine>A comparison of stored point values, not a spatial surface. No value is interpolated between monitoring points.</SourceLine>
+            </Panel>
           </section>
 
           <section className="mt-8 grid gap-5 lg:grid-cols-2">
@@ -140,7 +214,41 @@ export default async function RainfallPage({ searchParams }: { searchParams: Sea
             </Panel>
           </section>
 
-          <section className="mt-5 grid gap-5 lg:grid-cols-[1.1fr_1fr]">
+          <section className="mt-5 grid gap-5 lg:grid-cols-[1fr_1.1fr]">
+            <Panel title="Recent daily rainfall" note="The most recent stored NASA POWER daily totals, plus a seven-day sum. The provider publishes with latency, so the newest days may be absent rather than zero.">
+              {recentRows.length > 0 ? (
+                <>
+                  <div className="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-rule pb-2">
+                    <p className="font-mono text-[20px] text-ink">{formatNumber(sevenDayTotal)} mm</p>
+                    <p className="text-[11.5px] text-ink-soft">last {lastSeven.length} stored days · not a complete week if days are missing</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[320px] border-collapse text-left text-[12px]">
+                      <thead>
+                        <tr className="border-b border-rule font-mono text-[9.5px] uppercase tracking-[0.07em] text-ink-faint">
+                          <th scope="col" className="px-2 py-1.5">Day</th>
+                          <th scope="col" className="px-2 py-1.5 text-right">Rain</th>
+                          <th scope="col" className="px-2 py-1.5">Kind</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentRows.map((row) => (
+                          <tr key={row.observed_at} className="border-b border-rule/60 last:border-0">
+                            <th scope="row" className="px-2 py-1.5 font-mono font-normal text-ink-soft">{formatDayName(row.observed_at)}</th>
+                            <td className="px-2 py-1.5 text-right font-mono text-ink">{formatNumber(row.value)} {row.unit}</td>
+                            <td className="px-2 py-1.5 font-mono text-[9.5px] uppercase text-ink-faint">{row.value_kind}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <SourceLine>Retrieved {formatDate(recentRows[0]?.retrieved_at)} · {recentDaily?.variable} at {site} · reanalysis, not a gauge.</SourceLine>
+                </>
+              ) : (
+                <Unavailable title="No recent daily rainfall" detail="The live worker has not stored NASA POWER daily values for this monitoring point. No daily total is inferred from monthly data." />
+              )}
+            </Panel>
+
             <Panel title="Extreme and intensity statistics" note={`Latest annual values for ${annualRow?.period_label ?? "the latest year"}.`}>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[420px] border-collapse text-left text-[12.5px]">
